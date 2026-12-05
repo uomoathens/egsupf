@@ -8,11 +8,11 @@ BOOK = "Sargiotis, D. City of the Future: Data-Driven Urban Design and AI Innova
 
 LAYERS = [
     ("Layer 1", "Spatio-demographic data integration", "census grid 2021, communities and municipalities, hospitals, road travel times, THRIVE hazards", "egsupf data (this release)"),
-    ("Layer 2", "Graph-based representation learning", "graph neural network over the 1 km cells", "next release"),
-    ("Layer 3", "Equity-oriented forecasting objective", "population and vulnerability weighted loss", "next release"),
-    ("Layer 4", "Infrastructure allocation prioritization", "softmax ranking of intervention priorities", "next release"),
-    ("Layer 5", "Model generalization control", "L2 regularisation", "next release"),
-    ("Layer 6", "Post-hoc interpretability", "Shapley value attribution", "next release"),
+    ("Layer 2", "Graph-based representation learning", "graph neural network over the 1 km cells", "egsupf model (this release)"),
+    ("Layer 3", "Equity-oriented forecasting objective", "loss weighted by the older people and children around each cell", "egsupf model (this release)"),
+    ("Layer 4", "Infrastructure allocation prioritization", "softmax priority, with places chosen by the counted need", "egsupf model (this release)"),
+    ("Layer 5", "Model generalization control", "L2 penalty and checks on unseen regions", "egsupf model (this release)"),
+    ("Layer 6", "Post-hoc interpretability", "exact Shapley values over eight features", "egsupf model (this release)"),
     ("Layer 7", "Urban planner decision interface", "interactive results page", "egsupf site (this release)"),
 ]
 
@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("data", help="build the 1 km table of Greece from official sources and check it against the census")
     d.add_argument("--config", default="config/greece.toml")
     d.add_argument("--out", default="results/data")
+    m = sub.add_parser("model", help="train the graph network of the book on the results of the data step, check it on unseen regions and explain it")
+    m.add_argument("--results", default="results/data")
+    m.add_argument("--out", default="results/model")
+    m.add_argument("--epochs", type=int, default=400)
     s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
     s.add_argument("--results", default="results/data")
     s.add_argument("--out", default="docs/index.html")
@@ -49,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
 
         summary = run(Path(args.config), Path(args.out))
         return 0 if summary["checks_passed"] else 2
+    if args.command == "model":
+        from egsupf.model import run as run_model
+
+        run_model(Path(args.results), Path(args.out), epochs=args.epochs)
+        return 0
     if args.command == "site":
         from egsupf.site import write
 

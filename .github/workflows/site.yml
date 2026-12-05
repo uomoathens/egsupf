@@ -3,7 +3,7 @@ name: site
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: [data]
+    workflows: [data, model]
     types: [completed]
   push:
     branches: [main]

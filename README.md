@@ -12,7 +12,7 @@ The book asks a plain question: when a country decides where to build the next h
 
 ## What this release does
 
-Version 0.2.0 is the data step. It builds one table of every inhabited square kilometre of Greece and checks it against the census before anything else is built on it.
+The data step builds one table of every inhabited square kilometre of Greece and checks it against the census before anything else is built on it.
 
 For each 1 km cell it records:
 
@@ -56,11 +56,15 @@ egsupf data
 
 After every run of the data step, the workflow `site` rebuilds the interactive page `docs/index.html` from the results, in English and Greek, and GitHub Pages publishes it.
 
-`egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
+`egsupf model` trains, checks and explains the network on the results of the data step. `egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
 
-## What comes next
+## What the network of the book adds
 
-The next release adds the network of the book. It reads the cells as a graph, learns where the need for each service is greatest with a loss that gives more weight to the most vulnerable, ranks the places where an intervention would help most, and explains every recommendation feature by feature with Shapley values. Its results will appear on the interactive page next to THRIVE.
+Version 0.3.0 adds the network of the framework. Every inhabited square kilometre is a node of a graph, joined to the cells around it on the same land, and two graph layers pass information between neighbours, as in the book. For each place the network learns the share of older people and children within 15 km who live beyond 45 minutes of a hospital, from eight features: residents, the shares aged 65+ and under 15, the employment rate, the minutes to a hospital, whether a sea crossing is needed, the burnt share of the regional unit (THRIVE Phase 3) and the share under water in Storm Daniel (THRIVE Phase 1). The loss gives more weight to places with more older people and children, an L2 penalty keeps the weights small, and the priority of each place is a softmax of the network's output.
+
+The network is checked on regions it has not seen: it is trained again with each of the 13 regions of Greece held out in turn, and compared on the held-out region with a linear model on the same features without the graph. Every prediction is then split exactly into the part each feature adds, with Shapley values against a typical Greek place.
+
+The network learns a share; the number of people the share applies to is counted. The 20 places where a new service would reach the most older people and children are therefore chosen by the counted number, and the network explains each of them. The workflow `model` runs after every data step and writes `results/model`.
 
 ## Limits
 

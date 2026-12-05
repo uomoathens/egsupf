@@ -224,7 +224,7 @@ def fake_osrm(url):
         row = []
         for j in dst:
             if pts.iloc[i].x > X0 + 50000:
-                row.append(None)
+                row.append(30000.0)
             else:
                 row.append(pts.iloc[i].distance(pts.iloc[j]) / 1000.0 * 60.0)
         rows.append(row)
@@ -332,10 +332,15 @@ def test_road_times(routed):
     assert summary["families"]["minutes"] == ["10min", "20min", "30min"]
     cells = gpd.read_file(out / "cells.gpkg")
     island = cells["lau_id"] == "02010101"
-    assert cells.loc[island, "drive_min_hospital"].isna().all()
+    assert np.allclose(cells.loc[island, "drive_min_hospital"], 500.0)
     main = cells.loc[~island]
     assert np.allclose(main["drive_min_hospital"], main["dist_hospital_km"], atol=0.01)
-    assert summary["roads"]["cells_without_route"] == 16
+    assert summary["roads"]["cells_without_route"] == 0
+    dimoi = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
+    isl = dimoi[dimoi["dimos_code"] == "0201"].iloc[0]
+    assert pd.isna(isl["mean_minutes_to_hospital"])
+    assert isl["share_underserved_30min"] == 1.0
+    assert "catchment_need_20min" in cells.columns
     d = cells["drive_min_hospital"].fillna(np.inf)
     assert summary["underserved"]["20min"] == pytest.approx(cells.loc[d > 20, "vulnerable"].sum())
     sources = json.loads((out / "sources.json").read_text(encoding="utf-8"))
@@ -372,3 +377,27 @@ def test_site_page(routed):
     assert html.startswith("<!DOCTYPE html>")
     assert "__DATA__" not in html
     assert chr(8211) not in html and chr(8212) not in html
+
+
+def test_model_and_page(routed, tmp_path):
+    from egsupf.model import run as run_model
+    from egsupf.site import build_data, render
+
+    summary, out = routed
+    data_dir = tmp_path / "results" / "data"
+    data_dir.parent.mkdir(parents=True)
+    import shutil
+    shutil.copytree(out, data_dir)
+    ms = run_model(data_dir, tmp_path / "results" / "model", epochs=60, sites=3)
+    assert ms["regions"] == 2
+    assert ms["shapley_efficiency_gap"] < 1e-9
+    assert 1 <= len(ms["sites"]) <= 3
+    assert ms["sites"][0]["need_counted"] == max(s["need_counted"] for s in ms["sites"])
+    report = (tmp_path / "results" / "model" / "report.md").read_text(encoding="utf-8")
+    assert "Check on regions the network has not seen" in report
+    assert chr(8211) not in report and chr(8212) not in report
+    data = build_data(data_dir)
+    assert data["model"] is not None
+    assert len(data["model"]["sites"][0]["phi"]) == 8
+    html = render(data)
+    assert "siteSel" in html

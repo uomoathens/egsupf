@@ -94,11 +94,28 @@ def municipalities(path: Path, cfg: dict, country: str, crs: int):
     return out
 
 
-def landmasses(units):
+def landmasses(units, join_m: float = 0.0):
     import geopandas as gpd
+    from shapely.ops import unary_union
 
     merged = units.geometry.union_all() if hasattr(units.geometry, "union_all") else units.geometry.unary_union
     parts = gpd.GeoDataFrame(geometry=[merged], crs=units.crs).explode(index_parts=False).reset_index(drop=True)
+    if join_m > 0 and len(parts) > 1:
+        parent = list(range(len(parts)))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        left, right = parts.sindex.query(parts.geometry.buffer(join_m / 2.0), predicate="intersects")
+        for a, b in zip(left, right):
+            if a != b and parts.geometry.iloc[a].distance(parts.geometry.iloc[b]) <= join_m:
+                parent[find(a)] = find(b)
+        roots = [find(k) for k in range(len(parts))]
+        parts = gpd.GeoDataFrame({"root": roots}, geometry=parts.geometry, crs=parts.crs)
+        parts = gpd.GeoDataFrame(geometry=[unary_union(list(g.geometry)) for _, g in parts.groupby("root")], crs=parts.crs)
     parts["landmass_id"] = np.arange(len(parts))
     parts["landmass_km2"] = parts.geometry.area / 1e6
     return parts[["landmass_id", "landmass_km2", "geometry"]]
@@ -246,9 +263,9 @@ def aggregate(cells: pd.DataFrame, key: str, families: dict, top_share: float) -
         "flood_exposed_population": (cells["population"] * cells["flood_share"].fillna(0)).groupby(cells[key]).sum(),
     }).fillna({"population_no_hospital_on_landmass": 0.0, "flood_exposed_population": 0.0})
     if "drive_min_hospital" in cells:
-        ok = np.isfinite(cells["drive_min_hospital"])
+        ok = np.isfinite(cells["drive_min_hospital"]) & hosp_ok
         t["mean_minutes_to_hospital"] = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_hospital"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
-        t["population_without_road_route"] = cells[~ok].groupby(key)["population"].sum()
+        t["population_without_road_route"] = cells[~np.isfinite(cells["drive_min_hospital"])].groupby(key)["population"].sum()
         t["population_without_road_route"] = t["population_without_road_route"].fillna(0.0)
     keys = list(t.index)
     for family, suffixes in families.items():
@@ -358,7 +375,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         "## Older people and children beyond reach of a public general hospital",
         "",
-        "By road, time is the fastest car route on the OpenStreetMap network, ferries included where the map gives their duration. In a straight line, distance runs from the centre of each 1 km cell to the nearest hospital on the same piece of land, so an island without a hospital counts as having none.",
+        f"By road, time is the fastest car route on the OpenStreetMap network, ferries included where the map gives their duration. In a straight line, distance runs from the centre of each 1 km cell to the nearest hospital on the same piece of land, so an island without a hospital counts as having none. Pieces of land less than {summary.get('join_land_m', 0):.0f} m apart, such as Kassandra across the Potidea canal or Lefkada across its channel, count as one piece, since bridges join them.",
         "",
         "| Measure | Residents aged 65+ or under 15 beyond it | Share of all aged 65+ or under 15 |",
         "| --- | --- | --- |",
@@ -389,7 +406,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         "## Limits",
         "",
-        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipality codes are the first four digits of the ELSTAT code of each local community; the workbook names each municipality by its largest community, not by its official name. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
+        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Where there is no hospital on the island or peninsula, the route needs a ferry whose duration the map often does not hold, so those cells count as beyond every threshold and are left out of the mean travel times. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipality codes are the first four digits of the ELSTAT code of each local community; the workbook names each municipality by its largest community, not by its official name. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
         "",
         "## Sources",
         "",
@@ -423,7 +440,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         units = municipalities(lau_path, cfg["municipalities"], country, crs)
         print(f"local communities: {len(units)}", flush=True)
         nuts = regions(src.get("regions", cfg["regions"]["name"], cfg["regions"]["url"], ".geojson"), crs)
-        parts = landmasses(units)
+        parts = landmasses(units, float(cfg["access"].get("join_land_m", 0)))
         print(f"pieces of land: {len(parts)}", flush=True)
 
         grid_errors = []
@@ -535,6 +552,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             cells[f"catchment_need_{t}km"] = grouped_lattice_sum(xy, cells[f"underserved_{t}km"].to_numpy(), cells["landmass_id"].to_numpy(), float(acc["catchment_km"]) * 1000.0, cell_m)
         for s in families.get("minutes", []):
             cells[f"underserved_{s}"] = underserved(cells["vulnerable"], cells["drive_min_hospital"], int(s[:-3]))
+            cells[f"catchment_need_{s}"] = grouped_lattice_sum(xy, cells[f"underserved_{s}"].to_numpy(), cells["landmass_id"].to_numpy(), float(acc["catchment_km"]) * 1000.0, cell_m)
 
         region_names = cells.groupby("lau_id")["region_name"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else None)
         units["region_name"] = units["lau_id"].map(region_names)
@@ -561,6 +579,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             "communities_without_cells": int((communities["cells"].fillna(0) == 0).sum()),
             "dimoi": int(len(dimoi)),
             "landmasses": int(len(parts)),
+            "join_land_m": float(acc.get("join_land_m", 0)),
             "cells_without_landmass": int((cells["landmass_id"] < 0).sum()),
             "hospitals_all": int(len(hosp_all)),
             "hospitals_used": int(len(hosp)),

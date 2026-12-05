@@ -92,7 +92,33 @@ def build_data(results: Path) -> dict:
             "priority": bool(r[f"robust_priority_{lead}"]) if f"robust_priority_{lead}" in r and pd.notna(r[f"robust_priority_{lead}"]) else False,
         })
     road = summary.get("roads", {})
+    model = None
+    mpath = results.parent / "model" / "summary.json"
+    if mpath.exists():
+        ms = json.loads(mpath.read_text(encoding="utf-8"))
+        model = {
+            "version": ms.get("egsupf_version"),
+            "target": ms.get("target_key"),
+            "catchment": ms.get("catchment_km"),
+            "features": ms.get("features"),
+            "r2net": ms.get("r2_network_pooled"),
+            "r2lin": ms.get("r2_linear_pooled"),
+            "better": ms.get("regions_network_better"),
+            "regions": ms.get("regions"),
+            "reach": ms.get("network_choice_reach_ratio"),
+            "base": ms.get("shapley_base"),
+            "imp": ms.get("mean_abs_shapley"),
+            "valid": [{"name": v["region"], "n": v["cells"], "net": v["r2_network"], "lin": v["r2_linear"]} for v in ms.get("validation", [])],
+            "sites": [{
+                "rank": x["rank"], "community": x["community"], "muni": x["municipality"], "region": x["region"],
+                "ix": int(round((x["x"] - xmin) / 1000)), "iy": int(round((ymax - x["y"]) / 1000)),
+                "need": x["need_counted"], "expo": x["exposure"], "sc": x["share_counted"], "sp": x["share_predicted"],
+                "phi": [x[f"shap_{f}"] for f in ms.get("features", [])],
+                "val": [x.get(f"value_{f}") for f in ms.get("features", [])],
+            } for x in ms.get("sites", [])],
+        }
     return {
+        "model": model,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "version": summary.get("egsupf_version"),
         "grid": summary.get("grid_label"),
@@ -188,6 +214,7 @@ ul.src{padding-left:18px;margin:6px 0}
 ul.src li{margin:4px 0;color:var(--text-secondary)}
 .note{font-size:13px;color:var(--text-muted);margin-top:8px}
 footer{font-size:13px;color:var(--text-muted);margin-top:24px}
+.h3{font-size:15px;margin:18px 0 4px}
 .axis text{fill:var(--text-muted);font-size:11px}
 .axis line,.axis path{stroke:var(--grid)}
 .lbl{fill:var(--text-primary);font-size:12px}
@@ -229,6 +256,23 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 <div class="legend" id="barLegend"></div>
 <div class="chart" id="bars"><div class="tip" id="barTip"></div></div>
 <details><summary data-t="asTable"></summary><div id="barTable"></div></details>
+</section>
+<section id="secModel">
+<h2 data-t="modelH"></h2>
+<p class="lead" data-t="modelL"></p>
+<div class="verdict" id="modelVerdict"></div>
+<h3 class="h3" data-t="validH"></h3>
+<div class="legend" id="validLegend"></div>
+<div class="chart" id="valid"><div class="tip" id="validTip"></div></div>
+<h3 class="h3" data-t="impH"></h3>
+<div class="chart" id="imp"><div class="tip" id="impTip"></div></div>
+<h3 class="h3" data-t="sitesH"></h3>
+<p class="lead" data-t="sitesL"></p>
+<div class="controls"><label><span data-t="site"></span> <select id="siteSel"></select></label></div>
+<div class="tiles" id="siteTiles" style="margin:10px 0"></div>
+<div class="legend" id="phiLegend"></div>
+<div class="chart" id="phi"><div class="tip" id="phiTip"></div></div>
+<details><summary data-t="asTable"></summary><div id="sitesTable"></div></details>
 </section>
 <section>
 <h2 data-t="sctH"></h2>
@@ -280,7 +324,15 @@ methH:"How it was made",methL:"Population by age comes from the Eurostat census 
 limits:"Limits. Times assume a car and free-flowing traffic. The hospital file lists hospitals, not health centres, so it says nothing about primary care. Small counts on the grid may be adjusted by the statistical office to protect confidentiality. The ranking shows where the gap is largest; it does not say what to build. That is the next step of the framework.",
 srcH:"Sources",asTable:"Show as table",
 foot:"© 2026 Dimitrios Sargiotis. All rights reserved. Road data © OpenStreetMap contributors, ODbL 1.0.",
-res:"Residents",vul:"Aged 65+ or under 15",mins:"Minutes by road",km:"Straight line",muni:"Municipality",comm:"Community",sea:"sea crossing needed",share:"Share beyond",burnt:"Burnt share",flood:"Flooded residents"},
+res:"Residents",vul:"Aged 65+ or under 15",mins:"Minutes by road",km:"Straight line",muni:"Municipality",comm:"Community",sea:"sea crossing needed",share:"Share beyond",burnt:"Burnt share",flood:"Flooded residents",
+modelH:"What the network of the book learns",modelL:"Each inhabited square kilometre is a node of a graph, joined to its neighbours on the same land. Two graph layers pass information between neighbours, as in the framework of the book, and learn for each place the share of older people and children within 15 km who live beyond 45 minutes of a hospital. The loss gives more weight to places with more older people and children, and every prediction is split exactly into the part each feature adds, with Shapley values.",
+verdict:(m)=>`On regions it had not seen, the network explains ${pctn(m.r2net)} of the variation in the share beyond reach, against ${pctn(m.r2lin)} for a linear model on the same features without the graph, and does better in ${m.better} of ${m.regions} regions.`,
+validH:"Check on regions the network has not seen (weighted R²)",net:"Graph network",lin:"Linear model, no graph",
+impH:"What drives the share beyond reach (mean contribution, percentage points)",
+sitesH:"The 20 places where a new service would reach the most older people and children",sitesL:"Places are chosen by the counted number of residents aged 65+ or under 15 within 15 km who live beyond 45 minutes, and no two places serve the same people. For the chosen place the bars show how each feature raises (right) or lowers (left) the share that the network predicts, against a typical Greek place.",
+site:"Place",reached:"Older people and children beyond 45 minutes within 15 km",shareC:"Share counted",shareP:"Share predicted",raise:"Raises the share",lower:"Lowers the share",avg:"Typical Greek place (median)",pts:"points",
+stbl:["Rank","Community","Municipality","Beyond reach","Share counted","Share predicted"],sitesMap:"Places where a new service would reach the most",
+F:{population:"Residents",share65:"Share aged 65+",share15:"Share under 15",employment:"Employment rate",minutes:"Minutes to hospital",island:"Sea crossing needed to reach a hospital",burnt:"Burnt share of its regional unit",flood:"Share under water in Storm Daniel"},yesno:["no","yes"]},
 el:{lang:"Γλώσσα",theme:"Εμφάνιση",system:"Συστήματος",light:"Φωτεινή",dark:"Σκοτεινή",
 title:"Ποιοι ζουν μακριά από νοσοκομείο στην Ελλάδα;",
 intro:"Το EGSUPF μετατρέπει το Equity-Aware Graph Spatio-Demographic Urban Planning Framework του βιβλίου City of the Future: Data-Driven Urban Design and AI Innovation (Δ. Σαργιώτης, Springer, υπό έκδοση) σε λογισμικό που τρέχει με επίσημα δεδομένα για κάθε κατοικημένο τετραγωνικό χιλιόμετρο της Ελλάδας. Συνοδεύει το THRIVE και διαβάζει τα αποτελέσματά του για τις πυρκαγιές και τις πλημμύρες.",
@@ -305,11 +357,20 @@ methH:"Πώς φτιάχτηκε",methL:"Ο πληθυσμός ανά ηλικί
 limits:"Όρια. Οι χρόνοι υποθέτουν αυτοκίνητο και ελεύθερη κυκλοφορία. Το αρχείο περιέχει νοσοκομεία, όχι Κέντρα Υγείας, άρα δεν λέει τίποτα για την πρωτοβάθμια φροντίδα. Μικρές τιμές του πλέγματος μπορεί να έχουν προσαρμοστεί από τη στατιστική αρχή για λόγους εμπιστευτικότητας. Η κατάταξη δείχνει πού είναι μεγαλύτερο το κενό· δεν λέει τι να χτιστεί. Αυτό είναι το επόμενο βήμα του framework.",
 srcH:"Πηγές",asTable:"Εμφάνιση ως πίνακας",
 foot:"© 2026 Δημήτρης Σαργιώτης. Με την επιφύλαξη παντός δικαιώματος. Οδικά δεδομένα © OpenStreetMap contributors, ODbL 1.0.",
-res:"Κάτοικοι",vul:"65+ ή κάτω των 15",mins:"Λεπτά οδικώς",km:"Σε ευθεία",muni:"Δήμος",comm:"Κοινότητα",sea:"χρειάζεται θαλάσσια μετάβαση",share:"Ποσοστό πέρα από",burnt:"Καμένο ποσοστό",flood:"Κάτοικοι σε πλημμύρα"}};
+res:"Κάτοικοι",vul:"65+ ή κάτω των 15",mins:"Λεπτά οδικώς",km:"Σε ευθεία",muni:"Δήμος",comm:"Κοινότητα",sea:"χρειάζεται θαλάσσια μετάβαση",share:"Ποσοστό πέρα από",burnt:"Καμένο ποσοστό",flood:"Κάτοικοι σε πλημμύρα",
+modelH:"Τι μαθαίνει το δίκτυο του βιβλίου",modelL:"Κάθε κατοικημένο τετραγωνικό χιλιόμετρο είναι κόμβος ενός γράφου, συνδεδεμένος με τους γείτονές του στην ίδια στεριά. Δύο επίπεδα γράφου περνούν πληροφορία ανάμεσα στους γείτονες, όπως στο framework του βιβλίου, και μαθαίνουν για κάθε τόπο το ποσοστό ηλικιωμένων και παιδιών σε ακτίνα 15 km που ζουν πέρα από 45 λεπτά από νοσοκομείο. Η συνάρτηση απώλειας δίνει μεγαλύτερο βάρος στους τόπους με περισσότερους ηλικιωμένους και παιδιά, και κάθε πρόβλεψη χωρίζεται ακριβώς στο μερίδιο κάθε χαρακτηριστικού, με τιμές Shapley.",
+verdict:(m)=>`Σε περιοχές που δεν είχε δει, το δίκτυο εξηγεί το ${pctn(m.r2net)} της διακύμανσης του ποσοστού πέρα από την πρόσβαση, έναντι ${pctn(m.r2lin)} για ένα γραμμικό μοντέλο με τα ίδια χαρακτηριστικά χωρίς τον γράφο, και είναι καλύτερο σε ${m.better} από τις ${m.regions} περιοχές.`,
+validH:"Έλεγχος σε περιοχές που το δίκτυο δεν έχει δει (σταθμισμένο R²)",net:"Δίκτυο γράφου",lin:"Γραμμικό μοντέλο, χωρίς γράφο",
+impH:"Τι οδηγεί το ποσοστό πέρα από την πρόσβαση (μέση συνεισφορά, ποσοστιαίες μονάδες)",
+sitesH:"Οι 20 τόποι όπου μια νέα υπηρεσία θα έφτανε στους περισσότερους ηλικιωμένους και παιδιά",sitesL:"Οι τόποι επιλέγονται με βάση τον καταμετρημένο αριθμό κατοίκων 65+ ή κάτω των 15 σε ακτίνα 15 km που ζουν πέρα από 45 λεπτά, και κανένας τόπος δεν εξυπηρετεί τους ίδιους ανθρώπους με άλλον. Για τον επιλεγμένο τόπο οι μπάρες δείχνουν πόσο κάθε χαρακτηριστικό ανεβάζει (δεξιά) ή κατεβάζει (αριστερά) το ποσοστό που προβλέπει το δίκτυο, σε σχέση με έναν τυπικό τόπο της Ελλάδας.",
+site:"Τόπος",reached:"Ηλικιωμένοι και παιδιά πέρα από 45 λεπτά σε ακτίνα 15 km",shareC:"Καταμετρημένο ποσοστό",shareP:"Προβλεπόμενο ποσοστό",raise:"Ανεβάζει το ποσοστό",lower:"Κατεβάζει το ποσοστό",avg:"Τυπικός τόπος της Ελλάδας (διάμεσος)",pts:"μονάδες",
+stbl:["Σειρά","Κοινότητα","Δήμος","Πέρα από την πρόσβαση","Καταμετρημένο ποσοστό","Προβλεπόμενο ποσοστό"],sitesMap:"Τόποι όπου μια νέα υπηρεσία θα έφτανε στους περισσότερους",
+F:{population:"Κάτοικοι",share65:"Ποσοστό 65+",share15:"Ποσοστό κάτω των 15",employment:"Ποσοστό απασχόλησης",minutes:"Λεπτά ως το νοσοκομείο",island:"Χρειάζεται θαλάσσια μετάβαση για νοσοκομείο",burnt:"Καμένο ποσοστό της Περιφερειακής Ενότητας",flood:"Ποσοστό σε πλημμύρα του Daniel"},yesno:["όχι","ναι"]}};
 let L=(()=>{try{return localStorage.getItem("egsupf-lang")}catch(x){return null}})()||((navigator.language||"").startsWith("el")?"el":"en");
 const t=(k)=>T[L][k];
 const loc=()=>L==="el"?"el-GR":"en-GB";
 const fmt=(v)=>v==null?"n/a":Number(v).toLocaleString(loc(),{maximumFractionDigits:0});
+const pctn=(v)=>v==null?"n/a":Math.round(v*100)+" %";
 const pct=(v,d=1)=>v==null?"n/a":(v*100).toLocaleString(loc(),{minimumFractionDigits:d,maximumFractionDigits:d})+" %";
 const css=(n)=>getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
 const NS="http://www.w3.org/2000/svg";
@@ -331,7 +392,8 @@ const grid=new Map();D.cells.forEach((c,i)=>grid.set(c[0]*100000+c[1],i));
 function views(){const v=document.getElementById("view");const cur=v.value;let o=[];if(D.road.used)o.push(["min",t("vMin")]);o.push(["km",t("vKm")]);if(D.road.used)D.mins.forEach(m=>o.push(["thr"+parseInt(m),t("vThr")(parseInt(m))]));v.innerHTML=o.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("");v.value=o.some(x=>x[0]===cur)?cur:o[0][0]}
 function drawMap(){const cv=document.getElementById("cv");const w=document.getElementById("map").clientWidth;const s=w/D.nx;const h=Math.ceil(D.ny*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const ov=document.getElementById("cvh");ov.width=w*r;ov.height=h*r;ov.style.width=w+"px";ov.style.height=h+"px";ov.getContext("2d").setTransform(r,0,0,r,0,0);ov._last=null;hide(document.getElementById("mapTip"));const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const v=document.getElementById("view").value;const none=css("--none"),orange=css("--s2"),blue=css("--q2");const sz=Math.max(s,1.2);
 D.cells.forEach(c=>{let col;if(v==="min"){col=c[2]<0?orange:binColor(c[2],BINS)}else if(v==="km"){col=c[3]<0?orange:binColor(c[3],KBINS)}else{const th=parseInt(v.slice(3));col=c[2]<0?orange:(c[2]>th?css("--q5"):none)}g.fillStyle=col;g.fillRect(c[0]*s,c[1]*s,sz,sz)});
-const lg=document.getElementById("mapLegend");let items=[];if(v==="min"||v==="km"){const b=v==="min"?BINS:KBINS;const u=v==="min"?(L==="el"?" λεπτά":" min"):" km";b.forEach((x,i)=>items.push([css("--q"+(i+1)),x[1]>1e8?`> ${x[0]}${u}`:`${x[0]} to ${x[1]}${u}`.replace(" to ",L==="el"?" έως ":" to ")]))}else{const th=parseInt(v.slice(3));items.push([none,`${t("within")} ${th}${L==="el"?" λεπτά":" min"}`]);items.push([css("--q5"),`${t("beyond")} ${th}${L==="el"?" λεπτά":" min"}`])}items.push([orange,t("noHospC")]);lg.innerHTML=items.map(i=>`<span><i class="sq" style="background:${i[0]}"></i>${i[1]}</span>`).join("");cv._s=s}
+const lg=document.getElementById("mapLegend");let items=[];if(v==="min"||v==="km"){const b=v==="min"?BINS:KBINS;const u=v==="min"?(L==="el"?" λεπτά":" min"):" km";b.forEach((x,i)=>items.push([css("--q"+(i+1)),x[1]>1e8?`> ${x[0]}${u}`:`${x[0]} to ${x[1]}${u}`.replace(" to ",L==="el"?" έως ":" to ")]))}else{const th=parseInt(v.slice(3));items.push([none,`${t("within")} ${th}${L==="el"?" λεπτά":" min"}`]);items.push([css("--q5"),`${t("beyond")} ${th}${L==="el"?" λεπτά":" min"}`])}items.push([orange,t("noHospC")]);lg.innerHTML=items.map(i=>`<span><i class="sq" style="background:${i[0]}"></i>${i[1]}</span>`).join("")+(D.model?`<span><i class="dot" style="background:transparent;border:2px solid ${css("--text-primary")}"></i>${t("sitesMap")}</span>`:"");cv._s=s;
+if(D.model){g.lineWidth=2;g.strokeStyle=css("--text-primary");g.fillStyle=css("--text-primary");g.font="600 11px system-ui,sans-serif";D.model.sites.forEach(x=>{const cx=(x.ix+.5)*s,cy=(x.iy+.5)*s;g.beginPath();g.arc(cx,cy,Math.max(6,15*s/2),0,Math.PI*2);g.stroke();g.fillText(String(x.rank),cx+Math.max(7,15*s/2)+2,cy+4)})}}
 function mapHover(ev){const cv=document.getElementById("cv");const r=cv.getBoundingClientRect();const s=cv._s;const fx=(ev.clientX-r.left)/s,fy=(ev.clientY-r.top)/s;const ix=Math.floor(fx),iy=Math.floor(fy);const on=document.getElementById("mapTip").classList.contains("on");const R=Math.max(3,Math.ceil((on?40:24)/s));let best=-1,bd=1e9;for(let dx=-R;dx<=R;dx++)for(let dy=-R;dy<=R;dy++){const i=grid.get((ix+dx)*100000+iy+dy);if(i===undefined)continue;const c=D.cells[i];const d=(c[0]+.5-fx)**2+(c[1]+.5-fy)**2;if(d<bd){bd=d;best=i}}const box=document.getElementById("mapTip");if(best<0){mapLeave();return}const c=D.cells[best];const d=D.dimoi[c[6]]||{};tip(box,"m"+best,`<b>${D.communities[c[7]]}</b>`+row(t("muni"),d.name||"")+row(t("mins"),c[2]<0?t("sea"):fmt(c[2]))+row(t("km"),c[3]<0?t("sea"):fmt(c[3])+" km")+row(t("res"),fmt(c[4]))+row(t("vul"),fmt(c[5])),ev);const ov=document.getElementById("cvh");if(ov._last!==best){const g=ov.getContext("2d");g.clearRect(0,0,ov.width,ov.height);const z=Math.max(s,4);const cx=(c[0]+.5)*s,cy=(c[1]+.5)*s;g.lineWidth=2;g.strokeStyle=css("--text-primary");g.strokeRect(cx-z/2-2,cy-z/2-2,z+4,z+4);ov._last=best}}
 function mapLeave(){hide(document.getElementById("mapTip"));const ov=document.getElementById("cvh");ov.getContext("2d").clearRect(0,0,ov.width,ov.height);ov._last=null}
 function thrOpts(){const s=document.getElementById("thr");const cur=s.value;const all=[...D.mins,...D.kms];s.innerHTML=all.map(x=>`<option value="${x}">${lab(x)}</option>`).join("");s.value=all.includes(cur)?cur:mid}
@@ -355,13 +417,32 @@ document.getElementById(legend[0]).innerHTML=legend[1].map(l=>`<span><i class="d
 function sct(){const pts=D.dimoi.filter(d=>d.km!=null&&d.min!=null).map(d=>({x:d.km,y:d.min,c:d.priority?css("--s2"):css("--s1"),big:d.priority,tip:`<b>${d.name}</b>`+row(d.region,"")+row(t("km"),fmt(d.km)+" km")+row(t("mins"),fmt(d.min))+row(t("res"),fmt(d.pop))}));scatter("sct","sctTip",pts,t("xKm"),t("yMin"),["sctLegend",[[css("--s2"),t("prio")],[css("--s1"),t("other")]]])}
 function hazOpts(){const s=document.getElementById("haz");const cur=s.value;const y=D.wildfireYears.length?`${D.wildfireYears[0]}-${D.wildfireYears[D.wildfireYears.length-1]}`.replace("-",L==="el"?" έως ":" to "):"";s.innerHTML=`<option value="w">${t("hW")(y)}</option><option value="f">${t("hF")}</option>`;s.value=cur||"w"}
 function haz(){const k=document.getElementById("haz").value;const th=D.mins.length?D.mins[1]:D.kms[1];const list=D.dimoi.filter(d=>d.share[th]!=null&&(k==="w"?d.burnt!=null:d.flood>0));const pts=list.map(d=>({x:k==="w"?d.burnt:d.flood,y:d.share[th]*100,c:d.priority?css("--s2"):css("--s1"),big:d.priority,tip:`<b>${d.name}</b>`+row(d.region,"")+row(k==="w"?t("burnt"):t("flood"),k==="w"?d.burnt.toLocaleString(loc(),{maximumFractionDigits:1})+" %":fmt(d.flood))+row(`${t("share")} ${lab(th)}`,pct(d.share[th]))+row(t("vul"),fmt(d.vul))}));scatter("hz","hzTip",pts,k==="w"?document.getElementById("haz").selectedOptions[0].textContent:t("hF"),t("yShare"),["hazLegend",[[css("--s2"),t("prio")],[css("--s1"),t("other")]]])}
+function model(){const m=D.model;const sec=document.getElementById("secModel");if(!m){sec.style.display="none";return}sec.style.display="";document.getElementById("modelVerdict").textContent=t("verdict")(m);
+const vb=document.getElementById("valid");vb.querySelectorAll("svg").forEach(n=>n.remove());const W=vb.clientWidth,lw=Math.min(260,W*0.36),rows=m.valid,H=rows.length*24+34,lo=-0.5,hi=1,X=v=>lw+(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(W-lw-30);const svg=el("svg",{viewBox:`0 0 ${W} ${H}`});vb.prepend(svg);
+[-0.5,0,0.25,0.5,0.75,1].forEach(v=>{el("line",{x1:X(v),x2:X(v),y1:0,y2:H-26,stroke:v===0?css("--text-muted"):css("--grid")},svg);const a=el("text",{x:X(v),y:H-10,"text-anchor":"middle","font-size":11,fill:css("--text-muted")},svg);a.textContent=v.toLocaleString(loc())});
+const pts=[];rows.forEach((r,i)=>{const y=i*24+12;const nm=el("text",{x:lw-8,y:y+4,"text-anchor":"end",class:"lbl"},svg);nm.textContent=r.name;el("line",{x1:X(r.lin),x2:X(r.net),y1:y,y2:y,stroke:css("--grid"),"stroke-width":2},svg);[[r.lin,css("--s2"),t("lin")],[r.net,css("--s1"),t("net")]].forEach(q=>{el("circle",{cx:X(q[0]),cy:y,r:5.5,fill:q[1],stroke:css("--surface-1"),"stroke-width":2},svg);if(q[0]<lo){const a=el("text",{x:X(lo)+8,y:y-7,"font-size":10,fill:css("--text-muted")},svg);a.textContent=q[0].toFixed(2)}});pts.push({y,r})});
+const lay=el("rect",{x:0,y:0,width:W,height:H-26,fill:"transparent"},svg);const vt=document.getElementById("validTip");onMove(lay,ev=>{const rr=svg.getBoundingClientRect();const yy=(ev.clientY-rr.top)*(H/rr.height);const k=Math.max(0,Math.min(rows.length-1,Math.floor(yy/24)));const r=rows[k];tip(vt,"v"+k,`<b>${r.name}</b>`+row(t("net"),r.net.toFixed(3))+row(t("lin"),r.lin.toFixed(3))+row(t("res").replace(/.*/,L==="el"?"Κελιά":"Cells"),fmt(r.n)),ev)},()=>hide(vt));
+document.getElementById("validLegend").innerHTML=`<span><i class="dot" style="background:${css("--s1")}"></i>${t("net")}</span><span><i class="dot" style="background:${css("--s2")}"></i>${t("lin")}</span>`;
+const ib=document.getElementById("imp");ib.querySelectorAll("svg").forEach(n=>n.remove());const feats=m.features.map(f=>({f,v:m.imp[f]*100})).sort((a,b)=>b.v-a.v);const H2=feats.length*26+30,lw2=Math.min(300,W*0.4),mx=Math.max(...feats.map(x=>x.v));const st=nice(mx),top=Math.ceil(mx/st)*st,pw=W-lw2-70;const s2=el("svg",{viewBox:`0 0 ${W} ${H2}`});ib.prepend(s2);
+for(let v=0;v<=top+1e-9;v+=st){const x=lw2+v/top*pw;el("line",{x1:x,x2:x,y1:0,y2:H2-24,stroke:css("--grid")},s2);const a=el("text",{x:x,y:H2-8,"text-anchor":"middle","font-size":11,fill:css("--text-muted")},s2);a.textContent=fmt(v)}
+feats.forEach((q,i)=>{const y=i*26+4;const nm=el("text",{x:lw2-8,y:y+13,"text-anchor":"end",class:"lbl"},s2);nm.textContent=t("F")[q.f];const w=Math.max(2,q.v/top*pw);el("rect",{x:lw2,y,width:w,height:18,rx:4,fill:css("--s1")},s2);const v=el("text",{x:lw2+w+6,y:y+13,class:"lbl2"},s2);v.textContent=q.v.toLocaleString(loc(),{maximumFractionDigits:1})});
+const ss=document.getElementById("siteSel");const cur=ss.value;ss.innerHTML=m.sites.map(x=>`<option value="${x.rank-1}">${x.rank}. ${x.community} · ${x.muni}</option>`).join("");ss.value=cur||"0";siteDetail();
+const h=t("stbl");let tb=`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>`;m.sites.forEach(x=>{tb+=`<tr><td>${x.rank}</td><td>${x.community}</td><td>${x.muni}</td><td>${fmt(x.need)}</td><td>${pct(x.sc,0)}</td><td>${pct(x.sp,0)}</td></tr>`});document.getElementById("sitesTable").innerHTML=tb+"</table>"}
+function fval(f,v){if(v==null)return "";if(f==="island")return t("yesno")[v>0?1:0];if(f==="minutes")return v>=180?t("sea"):fmt(v)+(L==="el"?" λεπτά":" min");if(f==="population")return fmt(Math.expm1(v));if(f==="burnt")return v.toLocaleString(loc(),{maximumFractionDigits:1})+" %";return pct(v,0)}
+function siteDetail(){const m=D.model;if(!m)return;const x=m.sites[+document.getElementById("siteSel").value||0];
+document.getElementById("siteTiles").innerHTML=[[t("reached"),fmt(x.need),x.region],[t("shareC"),pct(x.sc,0),""],[t("shareP"),pct(x.sp,0),`${t("avg")}: ${pct(m.base,0)}`]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]}</div></div>`).join("");
+const box=document.getElementById("phi");box.querySelectorAll("svg").forEach(n=>n.remove());const W=box.clientWidth,lw=Math.min(300,W*0.4);const items=m.features.map((f,i)=>({f,v:x.phi[i]*100,raw:x.val?x.val[i]:null})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));const H=items.length*26+30;const mx=Math.max(...items.map(q=>Math.abs(q.v)),1);const st=nice(mx);const top=Math.ceil(mx/st)*st;const pw=W-lw-60;const X=v=>lw+(v+top)/(2*top)*pw;const svg=el("svg",{viewBox:`0 0 ${W} ${H}`});box.prepend(svg);
+for(let v=-top;v<=top+1e-9;v+=st){el("line",{x1:X(v),x2:X(v),y1:0,y2:H-24,stroke:Math.abs(v)<1e-9?css("--text-muted"):css("--grid")},svg);const a=el("text",{x:X(v),y:H-8,"text-anchor":"middle","font-size":11,fill:css("--text-muted")},svg);a.textContent=(v>0?"+":"")+fmt(v)}
+const rects=[];items.forEach((q,i)=>{const y=i*26+4;const nm=el("text",{x:lw-8,y:y+13,"text-anchor":"end",class:"lbl"},svg);nm.textContent=t("F")[q.f]+": "+fval(q.f,q.raw);const x0=X(Math.min(0,q.v)),w=Math.max(2,Math.abs(X(q.v)-X(0)));rects.push(el("rect",{x:x0,y,width:w,height:18,rx:4,fill:q.v>=0?css("--s1"):css("--s2")},svg));const v=el("text",{x:q.v>=0?x0+w+6:x0-6,y:y+13,"text-anchor":q.v>=0?"start":"end",class:"lbl2"},svg);v.textContent=(q.v>=0?"+":"")+q.v.toLocaleString(loc(),{maximumFractionDigits:1})});
+const lay=el("rect",{x:0,y:0,width:W,height:items.length*26+4,fill:"transparent"},svg);const pt=document.getElementById("phiTip");let c=-1;onMove(lay,ev=>{const rr=svg.getBoundingClientRect();const yy=(ev.clientY-rr.top)*(H/rr.height);const k=Math.max(0,Math.min(items.length-1,Math.floor((yy-1)/26)));if(k!==c){c=k;rects.forEach((r,j)=>r.setAttribute("fill-opacity",j===k?1:.4))}const q=items[k];tip(pt,"p"+k+x.rank,`<b>${t("F")[q.f]}</b>`+row(L==="el"?"Τιμή εδώ":"Value here",fval(q.f,q.raw))+row(q.v>=0?t("raise"):t("lower"),Math.abs(q.v).toLocaleString(loc(),{maximumFractionDigits:1})+" "+t("pts")),ev)},()=>{c=-1;rects.forEach(r=>r.setAttribute("fill-opacity",1));hide(pt)});
+document.getElementById("phiLegend").innerHTML=`<span><i class="sq" style="background:${css("--s1")}"></i>${t("raise")}</span><span><i class="sq" style="background:${css("--s2")}"></i>${t("lower")}</span>`}
 function sources(){document.getElementById("sources").innerHTML=D.sources.map(s=>`<li>${s.name}. <a href="${s.url}">${s.url.replace(/^https?:\/\//,"").slice(0,80)}</a>${s.at?` (${s.at.slice(0,10)})`:""}</li>`).join("")}
-function all(){texts();tiles();checks();views();drawMap();thrOpts();bars();sct();hazOpts();haz();sources()}
+function all(){texts();tiles();checks();views();drawMap();thrOpts();bars();model();sct();hazOpts();haz();sources()}
 document.getElementById("lang").value=L;document.getElementById("lang").addEventListener("change",e=>{L=e.target.value;try{localStorage.setItem("egsupf-lang",L)}catch(x){}all()});
 const th=document.getElementById("theme");th.addEventListener("change",()=>{if(th.value)document.documentElement.setAttribute("data-theme",th.value);else document.documentElement.removeAttribute("data-theme");all()});
-document.getElementById("view").addEventListener("change",drawMap);document.getElementById("thr").addEventListener("change",bars);document.getElementById("haz").addEventListener("change",haz);
+document.getElementById("view").addEventListener("change",drawMap);document.getElementById("thr").addEventListener("change",bars);document.getElementById("haz").addEventListener("change",haz);document.getElementById("siteSel").addEventListener("change",siteDetail);
 onMove(document.getElementById("cv"),mapHover,mapLeave);
-let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{drawMap();bars();sct();haz()},150)});
+let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{drawMap();bars();model();sct();haz()},150)});
 all();
 </script>
 </body>

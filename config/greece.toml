@@ -56,6 +56,7 @@ flood_column = "flooded_share_cems_maximum"
 [access]
 thresholds_km = [20, 30, 45]
 catchment_km = 15
+join_land_m = 250
 top_share = 0.10
 
 [[check]]
