@@ -6,8 +6,8 @@
   },
   {
     "check": "road network and routing",
-    "ok": true,
-    "error": null
+    "ok": false,
+    "error": "no routing service in this run"
   },
   {
     "check": "THRIVE wildfire results",
@@ -18,5 +18,10 @@
     "check": "THRIVE flood results",
     "ok": true,
     "error": null
+  },
+  {
+    "check": "ELSTAT names of municipalities and regions",
+    "ok": false,
+    "error": "could not download https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx: HTTP Error 403: Forbidden"
   }
 ]

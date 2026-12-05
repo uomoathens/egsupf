@@ -7,7 +7,6 @@ Greek populated cells: 31049 (foreign cells dropped 3964, unplaced 36)
 downloaded hospitals: 206,895 bytes from https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv
 downloaded schools: 2,102,099 bytes from https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv
 hospitals used 117 of 272; schools with coordinates 12179, without 5182
-road times: 31049 cells routed, 0 without a route
 downloaded thrive_wildfire: 245,266 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx
 downloaded thrive_flood: 3,653,632 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg
 done: 31049 cells, 333 municipalities, 6137 communities, checks passed: True
