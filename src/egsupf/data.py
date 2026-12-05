@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import tempfile
 import time
@@ -228,42 +229,80 @@ def _keys(x, y):
     return [f"{int(round(a))}_{int(round(b))}" for a, b in zip(x, y)]
 
 
-def unit_table(cells: pd.DataFrame, units, thresholds, top_share: float):
-    g = cells.groupby("lau_id")
-    finite = cells[np.isfinite(cells["dist_hospital_km"])]
+
+
+def aggregate(cells: pd.DataFrame, key: str, families: dict, top_share: float) -> pd.DataFrame:
+    g = cells.groupby(key)
+    hosp_ok = np.isfinite(cells["dist_hospital_km"])
     t = pd.DataFrame({
         "grid_population": g["population"].sum(),
         "over65": g["over65"].sum(),
         "under15": g["under15"].sum(),
         "vulnerable": g["vulnerable"].sum(),
         "cells": g.size(),
-        "population_no_hospital_on_landmass": cells[~np.isfinite(cells["dist_hospital_km"])].groupby("lau_id")["population"].sum(),
-        "mean_km_to_hospital": (finite["population"] * finite["dist_hospital_km"]).groupby(finite["lau_id"]).sum() / finite.groupby("lau_id")["population"].sum(),
-        "mean_km_to_school": (cells["population"] * cells["dist_school_km"].where(np.isfinite(cells["dist_school_km"]))).groupby(cells["lau_id"]).sum() / cells[np.isfinite(cells["dist_school_km"])].groupby("lau_id")["population"].sum(),
-        "burnt_share_pct": g["burnt_share_pct"].first(),
-        "flood_exposed_population": (cells["population"] * cells["flood_share"].fillna(0)).groupby(cells["lau_id"]).sum(),
+        "population_no_hospital_on_landmass": cells[~hosp_ok].groupby(key)["population"].sum(),
+        "mean_km_to_hospital": (cells.loc[hosp_ok, "population"] * cells.loc[hosp_ok, "dist_hospital_km"]).groupby(cells.loc[hosp_ok, key]).sum() / cells[hosp_ok].groupby(key)["population"].sum(),
+        "burnt_share_pct": (cells["population"] * cells["burnt_share_pct"]).groupby(cells[key]).sum() / g["population"].sum(),
+        "flood_exposed_population": (cells["population"] * cells["flood_share"].fillna(0)).groupby(cells[key]).sum(),
     }).fillna({"population_no_hospital_on_landmass": 0.0, "flood_exposed_population": 0.0})
-    shares = {}
-    for th in thresholds:
-        col = f"underserved_{th}km"
-        t[col] = g[col].sum()
-        t[f"share_underserved_{th}km"] = np.where(t["vulnerable"] > 0, t[col] / t["vulnerable"], 0.0)
-        t[f"max_catchment_need_{th}km"] = g[f"catchment_need_{th}km"].max()
-        shares[th] = t[f"share_underserved_{th}km"].to_numpy()
+    if "drive_min_hospital" in cells:
+        ok = np.isfinite(cells["drive_min_hospital"])
+        t["mean_minutes_to_hospital"] = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_hospital"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
+        t["population_without_road_route"] = cells[~ok].groupby(key)["population"].sum()
+        t["population_without_road_route"] = t["population_without_road_route"].fillna(0.0)
     keys = list(t.index)
-    robust = robust_top(keys, shares, top_share)
-    counts = {k: 0 for k in keys}
-    for th, v in shares.items():
-        for k in top_set(keys, v, top_share):
-            counts[k] += 1
-    t["top_under_thresholds"] = [counts[k] for k in keys]
-    t["robust_priority"] = [k in robust for k in keys]
+    for family, suffixes in families.items():
+        shares = {}
+        for s in suffixes:
+            col = f"underserved_{s}"
+            t[col] = g[col].sum()
+            t[f"share_underserved_{s}"] = np.where(t["vulnerable"] > 0, t[col] / t["vulnerable"], 0.0)
+            if f"catchment_need_{s}" in cells:
+                t[f"max_catchment_need_{s}"] = g[f"catchment_need_{s}"].max()
+            shares[s] = t[f"share_underserved_{s}"].to_numpy()
+        robust = robust_top(keys, shares, top_share)
+        counts = {k: 0 for k in keys}
+        for v in shares.values():
+            for k in top_set(keys, v, top_share):
+                counts[k] += 1
+        t[f"top_count_{family}"] = [counts[k] for k in keys]
+        t[f"robust_priority_{family}"] = [k in robust for k in keys]
+    t.index.name = key
+    return t
+
+
+def lead(families: dict) -> tuple[str, str]:
+    family = "minutes" if "minutes" in families else "km"
+    s = families[family]
+    return family, s[len(s) // 2]
+
+
+def community_table(cells, units, families, top_share):
+    t = aggregate(cells, "lau_id", families, top_share)
     meta = pd.DataFrame(units.drop(columns="geometry")).set_index("lau_id")
+    meta["dimos_code"] = meta.index.str[:4]
     t = meta.join(t, how="left")
     t["grid_population"] = t["grid_population"].fillna(0.0)
     t["difference_vs_lau"] = t["grid_population"] - t["lau_population"]
+    family, mid = lead(families)
     t = t.reset_index().rename(columns={"index": "lau_id"})
-    return t.sort_values(["robust_priority", f"share_underserved_{thresholds[len(thresholds) // 2]}km"], ascending=[False, False]).reset_index(drop=True)
+    t[f"robust_priority_{family}"] = t[f"robust_priority_{family}"].fillna(False).astype(bool)
+    return t.sort_values([f"robust_priority_{family}", f"share_underserved_{mid}"], ascending=[False, False]).reset_index(drop=True)
+
+
+def dimos_table(cells, communities, families, top_share):
+    t = aggregate(cells, "dimos_code", families, top_share)
+    c = communities.dropna(subset=["grid_population"]).sort_values("grid_population", ascending=False)
+    info = c.groupby("dimos_code").agg(
+        region_name=("region_name", "first"),
+        communities=("lau_id", "size"),
+        largest_community=("lau_name", "first"),
+        lau_population=("lau_population", "sum"),
+    )
+    t = info.join(t, how="right")
+    family, mid = lead(families)
+    t = t.reset_index()
+    return t.sort_values([f"robust_priority_{family}", f"share_underserved_{mid}"], ascending=[False, False]).reset_index(drop=True)
 
 
 def checks(cells: pd.DataFrame, cfg: dict) -> list[dict]:
@@ -282,9 +321,13 @@ def _fmt(x, digits=0):
     return f"{x:,.{digits}f}"
 
 
-def report(summary: dict, units: pd.DataFrame, check: list[dict], sources: list[dict]) -> str:
-    th = summary["thresholds_km"]
-    mid = th[len(th) // 2]
+def _label(s: str) -> str:
+    return s.replace("km", " km").replace("min", " minutes")
+
+
+def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check: list[dict], sources: list[dict]) -> str:
+    families = summary["families"]
+    family, mid = lead(families)
     ok = all(c["within_tolerance"] for c in check)
     lines = [
         "# EGSUPF data step: who lives far from a hospital, across all of Greece",
@@ -300,62 +343,72 @@ def report(summary: dict, units: pd.DataFrame, check: list[dict], sources: list[
     ]
     for c in check:
         lines.append(f"| {c['check']} | {_fmt(c['egsupf'])} | {_fmt(c['official'])} | {c['relative_difference'] * 100:+.2f} % | {'yes' if c['within_tolerance'] else 'no'} | {c['source']} |")
+    road = summary.get("roads", {})
     lines += [
         "",
         "## What was used",
         "",
         f"- Census grid: {summary['grid_label']}, {summary['cells']:,} populated cells of 1 km in Greece.",
-        f"- Local administrative units: {summary['units']:,}, on {summary['landmasses']:,} separate pieces of land (mainland and islands).",
-        f"- Hospitals: {summary['hospitals_used']:,} of {summary['hospitals_all']:,} in the file (filter: {summary['hospital_filter']}).",
-        f"- Schools teaching level {summary['school_level']}: {summary['schools_used']:,} of {summary['schools_all']:,} in the file. Records without a level: {summary['schools_without_level']:,}.",
+        f"- Municipalities: {summary['dimoi']:,} (by the first four digits of the ELSTAT code), made of {summary['communities']:,} local communities, on {summary['landmasses']:,} separate pieces of land.",
+        f"- Hospitals: {summary['hospitals_used']:,} of {summary['hospitals_all']:,} in the file (filter: {summary['hospital_filter']}); reference date in the file: {', '.join(summary['hospital_reference_dates']) or 'not stated'}.",
+        f"- Roads: {road.get('name')}, file {road.get('file')}, downloaded {road.get('retrieved_at')}. Cells routed: {_fmt(road.get('cells_routed'))}; cells with no road route to any hospital: {_fmt(road.get('cells_without_route'))}." if road.get("used") else f"- Roads: not available in this run ({road.get('error', 'no routing service')}), so only straight-line distances are reported.",
         f"- Wildfires: burnt share of each regional unit, {summary['wildfire_years'][0]} to {summary['wildfire_years'][-1]}, from THRIVE Phase 3." if summary.get("wildfire_years") else "- Wildfires: not available in this run.",
         f"- Floods: share of each cell under water in Storm Daniel, from THRIVE Phase 1, for {summary['flood_cells']:,} cells in Thessaly." if summary.get("flood_cells") else "- Floods: not available in this run.",
+        f"- Schools: the file lists {summary['schools_all'] + summary['schools_without_coordinates']:,} schools, of which {summary['schools_without_coordinates']:,} have no coordinates and {summary['schools_sharing_coordinates_share'] * 100:.0f} % of the rest share their point with another school. Schools are therefore not used in any ranking until a more complete official source is found.",
         "",
-        "## People far from a general hospital",
+        "## Older people and children beyond reach of a public general hospital",
         "",
-        "Distance is measured in a straight line from the centre of each 1 km cell to the nearest public general hospital on the same piece of land. Someone on an island without a hospital has no hospital on their land, whatever the distance across the sea.",
+        "By road, time is the fastest car route on the OpenStreetMap network, ferries included where the map gives their duration. In a straight line, distance runs from the centre of each 1 km cell to the nearest hospital on the same piece of land, so an island without a hospital counts as having none.",
         "",
-        "| Threshold | Residents aged 65+ or under 15 beyond it | Share of all aged 65+ or under 15 |",
+        "| Measure | Residents aged 65+ or under 15 beyond it | Share of all aged 65+ or under 15 |",
         "| --- | --- | --- |",
     ]
-    for t in th:
-        lines.append(f"| {t} km | {_fmt(summary['underserved'][str(t)])} | {summary['underserved_share'][str(t)] * 100:.1f} % |")
+    for fam in ("minutes", "km"):
+        for s in families.get(fam, []):
+            lines.append(f"| beyond {_label(s)} | {_fmt(summary['underserved'][s])} | {summary['underserved_share'][s] * 100:.1f} % |")
     lines += [
         "",
         f"Residents with no public general hospital on their own piece of land: {_fmt(summary['no_hospital_on_landmass'])}.",
         "",
-        f"## Units that rank in the top {int(summary['top_share'] * 100)} % under every threshold",
+        f"## Municipalities in the top {int(summary['top_share'] * 100)} % under every {'travel time' if family == 'minutes' else 'distance'}",
         "",
-        "A unit is kept here only if its share of older people and children beyond reach is in the top group under each threshold. A unit that enters only under one threshold is not kept.",
+        "A municipality is kept here only if its share of older people and children beyond reach is in the top group under each threshold. One that enters under a single threshold is not kept.",
         "",
-        f"| Unit | Residents (grid) | Aged 65+ or under 15 | Share beyond {mid} km | No hospital on its land | Burnt share of its regional unit |",
-        "| --- | --- | --- | --- | --- | --- |",
+        f"| Municipality code | Largest community | Regional unit | Residents (grid) | Aged 65+ or under 15 | Share beyond {_label(mid)} | No hospital on its land | Burnt share |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    robust = units[units["robust_priority"] == True]
-    for _, r in robust.head(40).iterrows():
-        lines.append(f"| {r['lau_name']} ({r['lau_id']}) | {_fmt(r['grid_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}km'] * 100:.0f} % | {_fmt(r['population_no_hospital_on_landmass'])} | {_fmt(r['burnt_share_pct'], 1)} % |")
-    if len(robust) > 40:
-        lines.append(f"| and {len(robust) - 40} more in the workbook | | | | | |")
+    rob = dimoi[dimoi[f"robust_priority_{family}"] == True]
+    for _, r in rob.head(40).iterrows():
+        lines.append(f"| {r['dimos_code']} | {r['largest_community']} | {r['region_name']} | {_fmt(r['grid_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}'] * 100:.0f} % | {_fmt(r['population_no_hospital_on_landmass'])} | {_fmt(r['burnt_share_pct'], 1)} % |")
+    if len(rob) > 40:
+        lines.append(f"| and {len(rob) - 40} more in the workbook | | | | | | | |")
+    crob = communities[communities[f"robust_priority_{family}"] == True]
     lines += [
+        "",
+        f"The same test on the {summary['communities']:,} local communities keeps {len(crob):,} of them; they are listed in the sheet Communities of the workbook.",
         "",
         "## Limits",
         "",
-        "Straight-line distance is shorter than the road, more so in the mountains, so these figures understate how far people really are. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Schools are placed where the Ministry file places them, and some sit on the centre of their village rather than on the building. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
+        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipality codes are the first four digits of the ELSTAT code of each local community; the workbook names each municipality by its largest community, not by its official name. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
         "",
         "## Sources",
         "",
     ]
     for s in sources:
-        lines.append(f"- {s['name']}: {s['url']} (retrieved {s['retrieved_at']}, SHA-256 {s['sha256'][:16]}...)")
+        lines.append(f"- {s['name']}: {s['url']} (retrieved {s['retrieved_at']}, SHA-256 {str(s.get('sha256', ''))[:16]}...)")
     lines.append("")
     return "\n".join(lines)
 
 
-def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dict:
+def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: str | None = None, http=None) -> dict:
     import geopandas as gpd
+
+    from egsupf.roads import available, drive_minutes, http_json
 
     cfg = load_config(config_path)
     fetcher = fetcher or Fetcher()
+    http = http or http_json
+    osrm = osrm if osrm is not None else os.environ.get("EGSUPF_OSRM")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     a = cfg["analysis"]
@@ -368,7 +421,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
     try:
         lau_path = src.get("municipalities", cfg["municipalities"]["name"], cfg["municipalities"]["url"], ".gpkg")
         units = municipalities(lau_path, cfg["municipalities"], country, crs)
-        print(f"local administrative units: {len(units)}", flush=True)
+        print(f"local communities: {len(units)}", flush=True)
         nuts = regions(src.get("regions", cfg["regions"]["name"], cfg["regions"]["url"], ".geojson"), crs)
         parts = landmasses(units)
         print(f"pieces of land: {len(parts)}", flush=True)
@@ -391,7 +444,8 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
         gpkg.unlink(missing_ok=True)
         grid_zip.unlink(missing_ok=True)
         pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(cells["x"], cells["y"]), crs=crs)
-        near = nuts.cx[units.total_bounds[0] - 50000:units.total_bounds[2] + 50000, units.total_bounds[1] - 50000:units.total_bounds[3] + 50000]
+        b = units.total_bounds
+        near = nuts.cx[b[0] - 50000:b[2] + 50000, b[1] - 50000:b[3] + 50000]
         reg = _attach(pts, near, ["region_id", "region_name", "country"], 2000)
         keep = (reg["country"] == country).to_numpy()
         dropped_foreign = int((reg["country"].notna() & (reg["country"] != country)).sum())
@@ -401,10 +455,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
         pts = pts[keep].reset_index(drop=True)
         cells["region_id"] = reg["region_id"].to_numpy()
         cells["region_name"] = reg["region_name"].to_numpy()
-        lau = _attach(pts, units, ["lau_id"], 3000)
-        cells["lau_id"] = lau["lau_id"].to_numpy()
-        land = _attach(pts, parts, ["landmass_id"], 3000)
-        cells["landmass_id"] = land["landmass_id"].fillna(-1).astype(int).to_numpy()
+        cells["lau_id"] = _attach(pts, units, ["lau_id"], 3000)["lau_id"].to_numpy()
+        cells["dimos_code"] = cells["lau_id"].astype(str).str[:4]
+        cells["landmass_id"] = _attach(pts, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-1).astype(int).to_numpy()
         print(f"Greek populated cells: {len(cells)} (foreign cells dropped {dropped_foreign}, unplaced {dropped_none})", flush=True)
 
         cells["ages_known"] = cells["over65"].notna() & cells["under15"].notna()
@@ -417,16 +470,45 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
         hosp = hospital_filter(hosp_all, cfg["hospitals"])
         hosp_land = _attach(hosp, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-2).astype(int).to_numpy()
         school_all, school_bad = facilities(src.get("schools", cfg["schools"]["name"], cfg["schools"]["url"], ".csv"), crs)
-        schools, no_level = school_filter(school_all, str(cfg["schools"]["level"]))
-        school_land = _attach(schools, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-2).astype(int).to_numpy()
-        print(f"hospitals used {len(hosp)} of {len(hosp_all)}; schools used {len(schools)} of {len(school_all)}", flush=True)
+        _, no_level = school_filter(school_all, str(cfg["schools"]["level"]))
+        print(f"hospitals used {len(hosp)} of {len(hosp_all)}; schools with coordinates {len(school_all)}, without {school_bad}", flush=True)
 
         xy = cells[["x", "y"]].to_numpy()
         hxy = np.column_stack([hosp.geometry.x, hosp.geometry.y]) if len(hosp) else np.zeros((0, 2))
-        sxy = np.column_stack([schools.geometry.x, schools.geometry.y]) if len(schools) else np.zeros((0, 2))
         cells["dist_hospital_km"] = nearest_km(xy, hxy, cells["landmass_id"].to_numpy(), hosp_land)
         cells["dist_hospital_line_km"] = nearest_km(xy, hxy)
-        cells["dist_school_km"] = nearest_km(xy, sxy, cells["landmass_id"].to_numpy(), school_land)
+
+        families = {"km": [f"{t}km" for t in thresholds]}
+        road = {"name": cfg["roads"]["name"], "used": False}
+        if osrm:
+            lonlat = gpd.GeoSeries(gpd.points_from_xy(cells["x"], cells["y"]), crs=crs).to_crs(4326)
+            cell_ll = np.column_stack([lonlat.x, lonlat.y])
+            hosp_ll = np.column_stack([hosp.to_crs(4326).geometry.x, hosp.to_crs(4326).geometry.y])
+            ok, err = available(osrm, hosp_ll[0] if len(hosp_ll) else (23.7275, 37.9838), http)
+            if ok:
+                try:
+                    minutes, snap = drive_minutes(cell_ll, hosp_ll, osrm, int(cfg["roads"]["batch"]), http)
+                    cells["drive_min_hospital"] = minutes
+                    cells["road_snap_m"] = snap
+                    mins = [int(m) for m in cfg["roads"]["thresholds_min"]]
+                    families = {"minutes": [f"{m}min" for m in mins], **families}
+                    meta = {}
+                    meta_path = os.environ.get("EGSUPF_OSM_META")
+                    if meta_path and Path(meta_path).exists():
+                        meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+                        src.items.append({"key": "roads", "name": cfg["roads"]["name"], **meta})
+                    road.update({"used": True, "file": meta.get("file"), "retrieved_at": meta.get("retrieved_at"), "cells_routed": int(np.isfinite(minutes).sum()), "cells_without_route": int((~np.isfinite(minutes)).sum()), "median_snap_m": float(np.nanmedian(snap)) if np.isfinite(snap).any() else None})
+                    preflight.append({"check": "road network and routing", "ok": True, "error": None})
+                    print(f"road times: {road['cells_routed']} cells routed, {road['cells_without_route']} without a route", flush=True)
+                except Exception as exc:
+                    road["error"] = str(exc)
+                    preflight.append({"check": "road network and routing", "ok": False, "error": str(exc)})
+            else:
+                road["error"] = err
+                preflight.append({"check": "road network and routing", "ok": False, "error": err})
+        else:
+            road["error"] = "no routing service in this run"
+            preflight.append({"check": "road network and routing", "ok": False, "error": road["error"]})
 
         wildfire_years = []
         try:
@@ -451,13 +533,19 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
         for t in thresholds:
             cells[f"underserved_{t}km"] = underserved(cells["vulnerable"], cells["dist_hospital_km"], t)
             cells[f"catchment_need_{t}km"] = grouped_lattice_sum(xy, cells[f"underserved_{t}km"].to_numpy(), cells["landmass_id"].to_numpy(), float(acc["catchment_km"]) * 1000.0, cell_m)
+        for s in families.get("minutes", []):
+            cells[f"underserved_{s}"] = underserved(cells["vulnerable"], cells["drive_min_hospital"], int(s[:-3]))
 
         region_names = cells.groupby("lau_id")["region_name"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else None)
         units["region_name"] = units["lau_id"].map(region_names)
-        table = unit_table(cells, units, thresholds, float(acc["top_share"]))
+        top_share = float(acc["top_share"])
+        communities = community_table(cells, units, families, top_share)
+        dimoi = dimos_table(cells, communities, families, top_share)
         check = checks(cells, cfg)
+        family, mid = lead(families)
 
         vul_total = float(cells["vulnerable"].sum())
+        all_s = [s for f in families.values() for s in f]
         summary = {
             "egsupf_version": __version__,
             "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
@@ -469,8 +557,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
             "population_in_cells_with_suppressed_ages": float(cells.loc[~cells["ages_known"], "population"].sum()),
             "foreign_cells_dropped": dropped_foreign,
             "unplaced_cells_dropped": dropped_none,
-            "units": int(len(units)),
-            "units_without_cells": int((table["cells"].fillna(0) == 0).sum()),
+            "communities": int(len(units)),
+            "communities_without_cells": int((communities["cells"].fillna(0) == 0).sum()),
+            "dimoi": int(len(dimoi)),
             "landmasses": int(len(parts)),
             "cells_without_landmass": int((cells["landmass_id"] < 0).sum()),
             "hospitals_all": int(len(hosp_all)),
@@ -480,42 +569,47 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dic
             "hospital_types": hosp_all["facility_type"].value_counts().to_dict() if "facility_type" in hosp_all else {},
             "hospital_reference_dates": sorted(hosp_all["ref_date"].unique().tolist()) if "ref_date" in hosp_all else [],
             "schools_all": int(len(school_all)),
-            "schools_used": int(len(schools)),
             "schools_without_coordinates": school_bad,
             "schools_without_level": no_level,
-            "school_level": str(cfg["schools"]["level"]),
             "school_reference_dates": sorted(school_all["ref_date"].unique().tolist()) if "ref_date" in school_all else [],
             "schools_sharing_coordinates_share": float(school_all.geometry.apply(lambda p: (round(p.x), round(p.y))).duplicated(keep=False).mean()) if len(school_all) else 0.0,
+            "schools_used_in_ranking": False,
+            "roads": road,
             "wildfire_years": wildfire_years,
             "flood_cells": flood_cells,
+            "families": families,
+            "lead_measure": mid,
             "thresholds_km": thresholds,
             "catchment_km": acc["catchment_km"],
-            "top_share": float(acc["top_share"]),
+            "top_share": top_share,
             "vulnerable_total": vul_total,
-            "underserved": {str(t): float(cells[f"underserved_{t}km"].sum()) for t in thresholds},
-            "underserved_share": {str(t): float(cells[f"underserved_{t}km"].sum() / vul_total) if vul_total else 0.0 for t in thresholds},
+            "underserved": {s: float(cells[f"underserved_{s}"].sum()) for s in all_s},
+            "underserved_share": {s: float(cells[f"underserved_{s}"].sum() / vul_total) if vul_total else 0.0 for s in all_s},
             "no_hospital_on_landmass": float(cells.loc[~np.isfinite(cells["dist_hospital_km"]), "population"].sum()),
-            "robust_priority_units": int(table["robust_priority"].sum()),
+            "robust_priority_dimoi": int(dimoi[f"robust_priority_{family}"].sum()),
+            "robust_priority_communities": int(communities[f"robust_priority_{family}"].sum()),
             "checks_passed": all(c["within_tolerance"] for c in check),
             "preflight": preflight,
         }
 
         geo = cells.copy()
-        for c in ("dist_hospital_km", "dist_school_km"):
-            geo[c] = geo[c].where(np.isfinite(geo[c]))
+        for c in ("dist_hospital_km", "drive_min_hospital"):
+            if c in geo:
+                geo[c] = geo[c].where(np.isfinite(geo[c]))
         gpd.GeoDataFrame(geo, geometry="geometry", crs=crs).to_file(out_dir / "cells.gpkg", layer="cells", driver="GPKG")
         hosp_out = pd.DataFrame(hosp.drop(columns="geometry"))
         hosp_out["landmass_id"] = hosp_land
         with pd.ExcelWriter(out_dir / "egsupf-data.xlsx") as xw:
-            table.to_excel(xw, sheet_name="Units", index=False)
+            dimoi.to_excel(xw, sheet_name="Municipalities", index=False)
+            communities.to_excel(xw, sheet_name="Communities", index=False)
             pd.DataFrame(check).to_excel(xw, sheet_name="Checks", index=False)
             hosp_out.to_excel(xw, sheet_name="Hospitals used", index=False)
             pd.DataFrame(src.items).to_excel(xw, sheet_name="Sources", index=False)
         (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
         (out_dir / "sources.json").write_text(json.dumps({"retrieved": src.items, "grid": ginfo, "grid_columns": all_cols}, ensure_ascii=False, indent=2), encoding="utf-8")
         (out_dir / "preflight.json").write_text(json.dumps(preflight, ensure_ascii=False, indent=2), encoding="utf-8")
-        (out_dir / "report.md").write_text(report(summary, table, check, src.items), encoding="utf-8")
-        print(f"done: {len(cells)} cells, {len(table)} units, checks passed: {summary['checks_passed']}", flush=True)
+        (out_dir / "report.md").write_text(report(summary, dimoi, communities, check, src.items), encoding="utf-8")
+        print(f"done: {len(cells)} cells, {len(dimoi)} municipalities, {len(units)} communities, checks passed: {summary['checks_passed']}", flush=True)
         return summary
     finally:
         shutil.rmtree(work, ignore_errors=True)

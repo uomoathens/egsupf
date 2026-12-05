@@ -27,7 +27,7 @@ def write_lau(path):
     b = unit_boxes()
     gdf = gpd.GeoDataFrame({
         "CNTR_CODE": ["EL", "EL", "EL", "AL"],
-        "LAU_ID": ["0001", "0002", "0003", "9999"],
+        "LAU_ID": ["01010101", "01010102", "02010101", "99999999"],
         "LAU_NAME": ["ΔΗΜΟΣ Α", "ΔΗΜΟΣ Β", "ΔΗΜΟΣ ΝΗΣΟΥ", "Foreign"],
         "POP_2021": [1000, 3000, 160, 500],
     }, geometry=[b["A"], b["B"], b["C"], b["F"]], crs=3035)
@@ -149,6 +149,12 @@ name = "test schools"
 url = "https://t/schools.csv"
 level = "1"
 
+[roads]
+name = "test roads"
+url = "https://t/roads.pbf"
+thresholds_min = [10, 20, 30]
+batch = 7
+
 [thrive]
 name = "THRIVE test"
 wildfire_url = "https://t/phase-c.xlsx"
@@ -198,8 +204,56 @@ def result(tmp_path):
     cfg = tmp_path / "config.toml"
     cfg.write_text(CONFIG, encoding="utf-8")
     out = tmp_path / "out"
-    summary = run(cfg, out, LocalFetcher(files))
+    summary = run(cfg, out, LocalFetcher(files), osrm="")
     return summary, out
+
+
+def fake_osrm(url):
+    import urllib.parse
+
+    if "/nearest/" in url:
+        return {"code": "Ok"}
+    path, query = url.split("?", 1)
+    coords = [tuple(map(float, c.split(","))) for c in path.split("/table/v1/driving/")[1].split(";")]
+    q = urllib.parse.parse_qs(query)
+    src = [int(i) for i in q["sources"][0].split(";")]
+    dst = [int(i) for i in q["destinations"][0].split(";")]
+    pts = gpd.GeoSeries(gpd.points_from_xy([c[0] for c in coords], [c[1] for c in coords]), crs=4326).to_crs(3035)
+    rows = []
+    for i in src:
+        row = []
+        for j in dst:
+            if pts.iloc[i].x > X0 + 50000:
+                row.append(None)
+            else:
+                row.append(pts.iloc[i].distance(pts.iloc[j]) / 1000.0 * 60.0)
+        rows.append(row)
+    return {"code": "Ok", "durations": rows, "sources": [{"distance": 12.5} for _ in src]}
+
+
+@pytest.fixture()
+def routed(result, tmp_path):
+    summary, out = result
+    cfg = out.parent / "config.toml"
+    files = {k: v for k, v in {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+    }.items()}
+    meta = out.parent / "meta.json"
+    meta.write_text(json.dumps({"url": "https://t/roads.pbf", "file": "greece-261204.osm.pbf", "sha256": "ab" * 32, "bytes": 1, "retrieved_at": "2026-12-05T00:00:00+00:00"}), encoding="utf-8")
+    import os
+    os.environ["EGSUPF_OSM_META"] = str(meta)
+    try:
+        out2 = out.parent / "out2"
+        s2 = run(cfg, out2, LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    finally:
+        os.environ.pop("EGSUPF_OSM_META", None)
+    return s2, out2
 
 
 def test_totals_and_foreign_cells(result):
@@ -208,8 +262,11 @@ def test_totals_and_foreign_cells(result):
     assert summary["foreign_cells_dropped"] == 20
     assert summary["checks_passed"]
     assert summary["grid_label"] == "test version"
-    assert summary["units"] == 3
+    assert summary["communities"] == 3
+    assert summary["dimoi"] == 2
     assert summary["landmasses"] == 2
+    assert summary["roads"]["used"] is False
+    assert summary["families"] == {"km": ["10km", "20km", "30km"]}
 
 
 def test_hospital_filter_and_island(result):
@@ -217,7 +274,7 @@ def test_hospital_filter_and_island(result):
     assert summary["hospitals_used"] == 1
     assert summary["no_hospital_on_landmass"] == 160
     cells = gpd.read_file(out / "cells.gpkg")
-    island = cells[cells["lau_id"] == "0003"]
+    island = cells[cells["lau_id"] == "02010101"]
     assert island["dist_hospital_km"].isna().all()
     assert island["dist_hospital_line_km"].notna().all()
 
@@ -234,7 +291,7 @@ def test_underserved_by_threshold(result):
     cells = gpd.read_file(out / "cells.gpkg")
     d = cells["dist_hospital_km"].fillna(np.inf)
     for t in (10, 20, 30):
-        assert summary["underserved"][str(t)] == pytest.approx(cells.loc[d > t, "vulnerable"].sum())
+        assert summary["underserved"][f"{t}km"] == pytest.approx(cells.loc[d > t, "vulnerable"].sum())
 
 
 def test_thrive_hazards_joined(result):
@@ -242,17 +299,50 @@ def test_thrive_hazards_joined(result):
     assert summary["wildfire_years"] == [2021, 2022]
     assert summary["flood_cells"] == 3
     cells = gpd.read_file(out / "cells.gpkg")
-    assert cells.loc[cells["lau_id"] == "0001", "burnt_share_pct"].iloc[0] == pytest.approx(1.0)
-    assert cells.loc[cells["lau_id"] == "0003", "burnt_share_pct"].iloc[0] == pytest.approx(1.0)
+    assert cells.loc[cells["lau_id"] == "01010101", "burnt_share_pct"].iloc[0] == pytest.approx(1.0)
+    assert cells.loc[cells["lau_id"] == "02010101", "burnt_share_pct"].iloc[0] == pytest.approx(1.0)
     assert cells["flood_share"].max() == pytest.approx(0.5)
 
 
 def test_robust_priority_is_the_island(result):
     summary, out = result
-    units = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Units", dtype={"lau_id": str})
-    top = units[units["robust_priority"]]
-    assert list(top["lau_id"]) == ["0003"]
-    assert units.loc[units["lau_id"] == "0001", "lau_population"].iloc[0] == 1000
+    units = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Communities", dtype={"lau_id": str, "dimos_code": str})
+    assert list(units.loc[units["robust_priority_km"], "lau_id"]) == ["02010101"]
+    assert units.loc[units["lau_id"] == "01010101", "lau_population"].iloc[0] == 1000
+    dimoi = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
+    assert list(dimoi["dimos_code"]) == ["0201", "0101"]
+    assert bool(dimoi.loc[0, "robust_priority_km"])
+    assert dimoi.loc[1, "grid_population"] == 4000
+    assert dimoi.loc[1, "largest_community"] == "ΔΗΜΟΣ Β"
+    assert dimoi.loc[1, "communities"] == 2
+
+
+def test_schools_reported_not_ranked(result):
+    summary, out = result
+    assert summary["schools_used_in_ranking"] is False
+    assert summary["schools_all"] == 3
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "not used in any ranking" in report
+
+
+def test_road_times(routed):
+    summary, out = routed
+    assert summary["roads"]["used"] is True
+    assert summary["roads"]["file"] == "greece-261204.osm.pbf"
+    assert summary["families"]["minutes"] == ["10min", "20min", "30min"]
+    cells = gpd.read_file(out / "cells.gpkg")
+    island = cells["lau_id"] == "02010101"
+    assert cells.loc[island, "drive_min_hospital"].isna().all()
+    main = cells.loc[~island]
+    assert np.allclose(main["drive_min_hospital"], main["dist_hospital_km"], atol=0.01)
+    assert summary["roads"]["cells_without_route"] == 16
+    d = cells["drive_min_hospital"].fillna(np.inf)
+    assert summary["underserved"]["20min"] == pytest.approx(cells.loc[d > 20, "vulnerable"].sum())
+    sources = json.loads((out / "sources.json").read_text(encoding="utf-8"))
+    assert "roads" in {s["key"] for s in sources["retrieved"]}
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "beyond 20 minutes" in report
+    assert "greece-261204.osm.pbf" in report
 
 
 def test_outputs_written(result):

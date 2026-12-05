@@ -8,6 +8,7 @@ on:
       - config/greece.toml
       - src/egsupf/data.py
       - src/egsupf/access.py
+      - src/egsupf/roads.py
       - .github/workflows/data.yml
 
 permissions:
@@ -28,6 +29,31 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[geo]"
+      - name: Road network of Greece and routing service
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/osrm"
+          cd "$RUNNER_TEMP/osrm"
+          url="https://download.geofabrik.de/europe/greece-latest.osm.pbf"
+          final=$(curl -fsSL -o greece.osm.pbf -w '%{url_effective}' "$url")
+          python3 -c "import hashlib,json,os,sys,datetime;p='greece.osm.pbf';h=hashlib.sha256(open(p,'rb').read()).hexdigest();json.dump({'url':sys.argv[1],'file':os.path.basename(sys.argv[2]),'sha256':h,'bytes':os.path.getsize(p),'retrieved_at':datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()},open('meta.json','w'))" "$url" "$final"
+          cat meta.json
+          docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/greece.osm.pbf
+          docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/greece.osrm
+          docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/greece.osrm
+          docker run -d --name osrm -p 5000:5000 -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 1000 /data/greece.osrm
+          for i in $(seq 1 60); do
+            if curl -fs "http://localhost:5000/nearest/v1/driving/23.727500,37.983800" > /dev/null; then
+              echo "EGSUPF_OSRM=http://localhost:5000" >> "$GITHUB_ENV"
+              echo "EGSUPF_OSM_META=$RUNNER_TEMP/osrm/meta.json" >> "$GITHUB_ENV"
+              echo "routing service ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs osrm
+          echo "routing service did not start"
+          exit 1
       - name: Build the table of Greece
         id: step
         run: |

@@ -7,7 +7,7 @@ from egsupf import __version__
 BOOK = "Sargiotis, D. City of the Future: Data-Driven Urban Design and AI Innovation. Springer, forthcoming."
 
 LAYERS = [
-    ("Layer 1", "Spatio-demographic data integration", "census grid 2021, local units, hospitals, schools, THRIVE hazards", "egsupf data (this release)"),
+    ("Layer 1", "Spatio-demographic data integration", "census grid 2021, communities and municipalities, hospitals, road travel times, THRIVE hazards", "egsupf data (this release)"),
     ("Layer 2", "Graph-based representation learning", "graph neural network over the 1 km cells", "next release"),
     ("Layer 3", "Equity-oriented forecasting objective", "population and vulnerability weighted loss", "next release"),
     ("Layer 4", "Infrastructure allocation prioritization", "softmax ranking of intervention priorities", "next release"),

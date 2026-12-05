@@ -30,7 +30,7 @@ name = "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)"
 url = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson"
 
 [hospitals]
-name = "Eurostat GISCO healthcare services 2023 (hospitals reported by Greece, reference date 31/12/2023)"
+name = "Eurostat GISCO healthcare services, 2023 edition (hospitals reported by Greece; the reference date is read from the file)"
 url = "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv"
 public_private = ["PUBLIC"]
 facility_type = ["ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ"]
@@ -39,6 +39,12 @@ facility_type = ["ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ"]
 name = "Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education)"
 url = "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv"
 level = "1"
+
+[roads]
+name = "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM"
+url = "https://download.geofabrik.de/europe/greece-latest.osm.pbf"
+thresholds_min = [30, 45, 60]
+batch = 100
 
 [thrive]
 name = "THRIVE results (uomoathens/thrive)"
