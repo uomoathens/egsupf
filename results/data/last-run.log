@@ -1,7 +1,7 @@
 downloaded municipalities: 64,643,072 bytes from https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg
 local communities: 6137
 downloaded regions: 28,176,705 bytes from https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson
-pieces of land: 533
+pieces of land: 506
 downloaded grid: 566,125,577 bytes from https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip
 Greek populated cells: 31049 (foreign cells dropped 3964, unplaced 36)
 downloaded hospitals: 206,895 bytes from https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv

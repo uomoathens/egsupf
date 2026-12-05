@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.2.0",
-  "generated_at": "2026-12-05T12:51:00+00:00",
+  "egsupf_version": "0.3.0",
+  "generated_at": "2026-12-05T14:11:36+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -18,7 +18,8 @@
   "communities": 6137,
   "communities_without_cells": 50,
   "dimoi": 333,
-  "landmasses": 533,
+  "landmasses": 506,
+  "join_land_m": 250.0,
   "cells_without_landmass": 0,
   "hospitals_all": 272,
   "hospitals_used": 117,
@@ -53,7 +54,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261204.osm.pbf",
-    "retrieved_at": "2026-12-05T12:44:39+00:00",
+    "retrieved_at": "2026-12-05T14:05:09+00:00",
     "cells_routed": 31049,
     "cells_without_route": 0,
     "median_snap_m": 91.21567423
@@ -97,19 +98,19 @@
     "30min": 651168.0,
     "45min": 304745.0,
     "60min": 148480.0,
-    "20km": 572680.0,
-    "30km": 254688.0,
-    "45km": 92710.0
+    "20km": 572632.0,
+    "30km": 254640.0,
+    "45km": 92662.0
   },
   "underserved_share": {
     "30min": 0.17173175405496213,
     "45min": 0.08037003260215403,
     "60min": 0.039158451954151276,
-    "20km": 0.15103220814320684,
-    "30km": 0.06716856015152801,
-    "45km": 0.024450296879508115
+    "20km": 0.15101954916089408,
+    "30km": 0.06715590116921526,
+    "45km": 0.02443763789719535
   },
-  "no_hospital_on_landmass": 197180.0,
+  "no_hospital_on_landmass": 197037.0,
   "robust_priority_dimoi": 10,
   "robust_priority_communities": 66,
   "checks_passed": true,
