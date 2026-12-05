@@ -4,6 +4,8 @@
 
 **Dimitrios Sargiotis** · National Technical University of Athens · [users.ntua.gr/dims](https://users.ntua.gr/dims/)
 
+**[See the interactive results →](https://uomoathens.github.io/egsupf/)**
+
 EGSUPF is the companion software to the framework of the same name in the book *City of the Future: Data-Driven Urban Design and AI Innovation* (Springer, forthcoming). It is also a companion of [THRIVE](https://github.com/uomoathens/thrive), the software of the book *AI for Resilient Cities*, and reads THRIVE's published results on floods and wildfires.
 
 The book asks a plain question: when a country decides where to build the next hospital, school or service, does the money go where people need it most? EGSUPF answers it for the whole of Greece, one square kilometre at a time, with official data only.
@@ -51,6 +53,8 @@ pip install -e ".[dev]"
 pytest
 egsupf data
 ```
+
+After every run of the data step, the workflow `site` rebuilds the interactive page `docs/index.html` from the results, in English and Greek, and GitHub Pages publishes it.
 
 `egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
 

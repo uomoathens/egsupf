@@ -354,3 +354,21 @@ def test_outputs_written(result):
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "within tolerance" in report
     assert chr(8211) not in report and chr(8212) not in report
+
+
+def test_site_page(routed):
+    from egsupf.site import build_data, render
+
+    summary, out = routed
+    data = build_data(out)
+    assert data["lead"] == "minutes"
+    assert len(data["cells"]) == 416
+    assert {d["code"] for d in data["dimoi"]} == {"0101", "0201"}
+    island = next(d for d in data["dimoi"] if d["code"] == "0201")
+    assert island["priority"] is True
+    assert island["min"] is None
+    assert all(c[2] == -1 for c in data["cells"] if c[6] == data["dimoi"].index(island))
+    html = render(data)
+    assert html.startswith("<!DOCTYPE html>")
+    assert "__DATA__" not in html
+    assert chr(8211) not in html and chr(8212) not in html

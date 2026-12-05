@@ -13,7 +13,7 @@ LAYERS = [
     ("Layer 4", "Infrastructure allocation prioritization", "softmax ranking of intervention priorities", "next release"),
     ("Layer 5", "Model generalization control", "L2 regularisation", "next release"),
     ("Layer 6", "Post-hoc interpretability", "Shapley value attribution", "next release"),
-    ("Layer 7", "Urban planner decision interface", "interactive results page", "next release"),
+    ("Layer 7", "Urban planner decision interface", "interactive results page", "egsupf site (this release)"),
 ]
 
 
@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("data", help="build the 1 km table of Greece from official sources and check it against the census")
     d.add_argument("--config", default="config/greece.toml")
     d.add_argument("--out", default="results/data")
+    s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
+    s.add_argument("--results", default="results/data")
+    s.add_argument("--out", default="docs/index.html")
     args = parser.parse_args(argv)
     if args.command == "info":
         print(_info())
@@ -46,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
 
         summary = run(Path(args.config), Path(args.out))
         return 0 if summary["checks_passed"] else 2
+    if args.command == "site":
+        from egsupf.site import write
+
+        print(write(Path(args.results), Path(args.out)))
+        return 0
     parser.print_help()
     return 0
 

@@ -1,0 +1,54 @@
+name: site
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [data]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - src/egsupf/site.py
+      - .github/workflows/site.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[geo]"
+      - name: Build and commit the page
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            egsupf site --results results/data --out docs/index.html
+            touch docs/.nojekyll
+            git add docs
+            if git diff --cached --quiet; then
+              echo "The page already matches the latest results"
+              exit 0
+            fi
+            git commit --allow-empty-message -m ""
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "Could not push the page after 5 attempts"
+          exit 1
