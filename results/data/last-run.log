@@ -1,12 +1,13 @@
 downloaded municipalities: 64,643,072 bytes from https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg
-local administrative units: 6137
+local communities: 6137
 downloaded regions: 28,176,705 bytes from https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson
 pieces of land: 533
 downloaded grid: 566,125,577 bytes from https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip
 Greek populated cells: 31049 (foreign cells dropped 3964, unplaced 36)
 downloaded hospitals: 206,895 bytes from https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv
 downloaded schools: 2,102,099 bytes from https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv
-hospitals used 117 of 272; schools used 4361 of 12179
+hospitals used 117 of 272; schools with coordinates 12179, without 5182
+road times: 31049 cells routed, 0 without a route
 downloaded thrive_wildfire: 245,266 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx
 downloaded thrive_flood: 3,653,632 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg
-done: 31049 cells, 6137 units, checks passed: True
+done: 31049 cells, 333 municipalities, 6137 communities, checks passed: True

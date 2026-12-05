@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.1.0",
-  "generated_at": "2026-12-05T12:28:12+00:00",
+  "egsupf_version": "0.2.0",
+  "generated_at": "2026-12-05T12:51:00+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -15,8 +15,9 @@
   "population_in_cells_with_suppressed_ages": 0.0,
   "foreign_cells_dropped": 3964,
   "unplaced_cells_dropped": 36,
-  "units": 6137,
-  "units_without_cells": 50,
+  "communities": 6137,
+  "communities_without_cells": 50,
+  "dimoi": 333,
   "landmasses": 533,
   "cells_without_landmass": 0,
   "hospitals_all": 272,
@@ -41,14 +42,22 @@
     "23/05/2025"
   ],
   "schools_all": 12179,
-  "schools_used": 4361,
   "schools_without_coordinates": 5182,
   "schools_without_level": 2021,
-  "school_level": "1",
   "school_reference_dates": [
     "08/11/2023"
   ],
   "schools_sharing_coordinates_share": 0.29025371541177436,
+  "schools_used_in_ranking": false,
+  "roads": {
+    "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
+    "used": true,
+    "file": "greece-261204.osm.pbf",
+    "retrieved_at": "2026-12-05T12:44:39+00:00",
+    "cells_routed": 31049,
+    "cells_without_route": 0,
+    "median_snap_m": 91.21567423
+  },
   "wildfire_years": [
     2016,
     2017,
@@ -63,6 +72,19 @@
     2026
   ],
   "flood_cells": 2530,
+  "families": {
+    "minutes": [
+      "30min",
+      "45min",
+      "60min"
+    ],
+    "km": [
+      "20km",
+      "30km",
+      "45km"
+    ]
+  },
+  "lead_measure": "45min",
   "thresholds_km": [
     20,
     30,
@@ -72,21 +94,33 @@
   "top_share": 0.1,
   "vulnerable_total": 3791774.0,
   "underserved": {
-    "20": 572680.0,
-    "30": 254688.0,
-    "45": 92710.0
+    "30min": 651168.0,
+    "45min": 304745.0,
+    "60min": 148480.0,
+    "20km": 572680.0,
+    "30km": 254688.0,
+    "45km": 92710.0
   },
   "underserved_share": {
-    "20": 0.15103220814320684,
-    "30": 0.06716856015152801,
-    "45": 0.024450296879508115
+    "30min": 0.17173175405496213,
+    "45min": 0.08037003260215403,
+    "60min": 0.039158451954151276,
+    "20km": 0.15103220814320684,
+    "30km": 0.06716856015152801,
+    "45km": 0.024450296879508115
   },
   "no_hospital_on_landmass": 197180.0,
-  "robust_priority_units": 57,
+  "robust_priority_dimoi": 10,
+  "robust_priority_communities": 66,
   "checks_passed": true,
   "preflight": [
     {
       "check": "census grid, version 3 (30 May 2026)",
+      "ok": true,
+      "error": null
+    },
+    {
+      "check": "road network and routing",
       "ok": true,
       "error": null
     },
