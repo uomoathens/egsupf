@@ -16,9 +16,9 @@ The grid matches the official census totals within tolerance, so the tables belo
 - Census grid: version 3 (30 May 2026), 31,049 populated cells of 1 km in Greece.
 - Municipalities: 333 (by the first four digits of the ELSTAT code), made of 6,137 local communities, on 506 separate pieces of land.
 - Hospitals: 117 of 272 in the file (filter: public_private in ['PUBLIC'], facility_type in ['ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ']); reference date in the file: 23/05/2025.
-- Roads: OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM, file greece-261204.osm.pbf, downloaded 2026-12-05T14:05:09+00:00. Cells routed: 31,049; cells with no road route to any hospital: 0.
-- Wildfires: burnt share of each regional unit, 2016 to 2026, from THRIVE Phase 3.
-- Floods: share of each cell under water in Storm Daniel, from THRIVE Phase 1, for 2,530 cells in Thessaly.
+- Roads: OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM, file greece-261204.osm.pbf, downloaded 2026-12-05T14:12:52+00:00. Cells routed: 31,049; cells with no road route to any hospital: 0.
+- Wildfires: burnt share of each regional unit, 2016 to 2026, from [THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c).
+- Floods: share of each cell under water in Storm Daniel, from [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), for 2,530 cells in Thessaly.
 - Schools: the file lists 17,361 schools, of which 5,182 have no coordinates and 29 % of the rest share their point with another school. Schools are therefore not used in any ranking until a more complete official source is found.
 
 ## Older people and children beyond reach of a public general hospital
@@ -61,11 +61,11 @@ Road times assume a car, free-flowing traffic and the road map as mapped in Open
 
 ## Sources
 
-- Eurostat GISCO Local Administrative Units 2021 (Kallikratis and Kleisthenis municipalities): https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg (retrieved 2026-12-05T14:09:20+00:00, SHA-256 3d7199c0b8804078...)
-- Eurostat GISCO NUTS 2021, level 3 (Greek regional units): https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson (retrieved 2026-12-05T14:09:23+00:00, SHA-256 554336d416056abc...)
-- Eurostat census grid 2021 (1 km), based on the 2021 census of ELSTAT, version 3 (30 May 2026): https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip (retrieved 2026-12-05T14:09:50+00:00, SHA-256 18a467e3d96b71dd...)
-- Eurostat GISCO healthcare services, 2023 edition (hospitals reported by Greece; the reference date is read from the file): https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv (retrieved 2026-12-05T14:09:56+00:00, SHA-256 37edfccff7f15a64...)
-- Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education): https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv (retrieved 2026-12-05T14:09:57+00:00, SHA-256 48659dd445375248...)
-- OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM: https://download.geofabrik.de/europe/greece-latest.osm.pbf (retrieved 2026-12-05T14:05:09+00:00, SHA-256 52d3885a867c21e7...)
-- THRIVE results (uomoathens/thrive), Phase 3 wildfires: https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx (retrieved 2026-12-05T14:11:34+00:00, SHA-256 62c1eb74e53a10e0...)
-- THRIVE results (uomoathens/thrive), Phase 1 Storm Daniel cells: https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg (retrieved 2026-12-05T14:11:35+00:00, SHA-256 344b7719c8e7e139...)
+- Eurostat GISCO Local Administrative Units 2021 (Kallikratis and Kleisthenis municipalities): https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg (retrieved 2026-12-05T14:16:59+00:00, SHA-256 3d7199c0b8804078...)
+- Eurostat GISCO NUTS 2021, level 3 (Greek regional units): https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson (retrieved 2026-12-05T14:17:00+00:00, SHA-256 554336d416056abc...)
+- Eurostat census grid 2021 (1 km), based on the 2021 census of ELSTAT, version 3 (30 May 2026): https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip (retrieved 2026-12-05T14:17:21+00:00, SHA-256 18a467e3d96b71dd...)
+- Eurostat GISCO healthcare services, 2023 edition (hospitals reported by Greece; the reference date is read from the file): https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv (retrieved 2026-12-05T14:17:27+00:00, SHA-256 37edfccff7f15a64...)
+- Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education): https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv (retrieved 2026-12-05T14:17:28+00:00, SHA-256 48659dd445375248...)
+- OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM: https://download.geofabrik.de/europe/greece-latest.osm.pbf (retrieved 2026-12-05T14:12:52+00:00, SHA-256 52d3885a867c21e7...)
+- THRIVE results (uomoathens/thrive), Phase 3 wildfires: https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx (retrieved 2026-12-05T14:18:50+00:00, SHA-256 62c1eb74e53a10e0...)
+- THRIVE results (uomoathens/thrive), Phase 1 Storm Daniel cells: https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg (retrieved 2026-12-05T14:18:50+00:00, SHA-256 344b7719c8e7e139...)
