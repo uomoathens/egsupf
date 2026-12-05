@@ -322,6 +322,43 @@ def dimos_table(cells, communities, families, top_share):
     return t.sort_values([f"robust_priority_{family}", f"share_underserved_{mid}"], ascending=[False, False]).reset_index(drop=True)
 
 
+def admin_table(path: Path) -> pd.DataFrame:
+    x = pd.read_excel(path, dtype=str, header=0)
+    x = x.iloc[:, :7]
+    x.columns = ["row", "level", "nuts1", "nuts2", "code", "name", "population"]
+    x["level"] = pd.to_numeric(x["level"], errors="coerce")
+    x["code"] = x["code"].fillna("").str.strip()
+    x["nuts2"] = x["nuts2"].fillna("").str.strip()
+    x["name"] = x["name"].fillna("").str.strip()
+    regions = x[x["level"] == 3].set_index("nuts2")["name"].to_dict()
+    units = x[x["level"] == 4].set_index("code")["name"].to_dict()
+    d = x[x["level"] == 5].copy()
+    if d.empty:
+        raise ValueError("no municipalities (level 5) in the ELSTAT file")
+    return pd.DataFrame({
+        "dimos_code": d["code"].to_numpy(),
+        "municipality": d["name"].to_numpy(),
+        "regional_unit": d["code"].str[:2].map(units).to_numpy(),
+        "region": d["nuts2"].map(regions).to_numpy(),
+        "region_code": d["nuts2"].to_numpy(),
+        "elstat_population": pd.to_numeric(d["population"], errors="coerce").to_numpy(),
+    }).drop_duplicates("dimos_code")
+
+
+def region_table(cells, dimoi, families, top_share):
+    t = aggregate(cells, "region", families, top_share).reset_index()
+    family, mid = lead(families)
+    d = dimoi.groupby("region").agg(
+        municipalities=("dimos_code", "size"),
+        priority_municipalities=(f"robust_priority_{family}", "sum"),
+        elstat_population=("elstat_population", "sum"),
+    ).reset_index()
+    t = d.merge(t, on="region", how="right")
+    t["difference_vs_elstat"] = t["grid_population"] - t["elstat_population"]
+    keep = [c for c in t.columns if not c.startswith("top_count_") and not c.startswith("robust_priority_")]
+    return t[keep].sort_values(f"share_underserved_{mid}", ascending=False).reset_index(drop=True)
+
+
 def checks(cells: pd.DataFrame, cfg: dict) -> list[dict]:
     out = []
     totals = {"population": cells["population"].sum(), "over65": cells["over65"].sum()}
@@ -342,7 +379,7 @@ def _label(s: str) -> str:
     return s.replace("km", " km").replace("min", " minutes")
 
 
-def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check: list[dict], sources: list[dict]) -> str:
+def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check: list[dict], sources: list[dict], regions: pd.DataFrame) -> str:
     families = summary["families"]
     family, mid = lead(families)
     ok = all(c["within_tolerance"] for c in check)
@@ -387,16 +424,22 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         f"Residents with no public general hospital on their own piece of land: {_fmt(summary['no_hospital_on_landmass'])}.",
         "",
+        "## By region",
+        "",
+        f"| Region | Municipalities | Residents (grid) | Residents (ELSTAT) | Aged 65+ or under 15 | Share beyond {_label(mid)} | Priority municipalities |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        *[f"| {r['region']} | {_fmt(r['municipalities'])} | {_fmt(r['grid_population'])} | {_fmt(r['elstat_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}'] * 100:.1f} % | {_fmt(r['priority_municipalities'])} |" for _, r in regions.iterrows()],
+        "",
         f"## Municipalities in the top {int(summary['top_share'] * 100)} % under every {'travel time' if family == 'minutes' else 'distance'}",
         "",
         "A municipality is kept here only if its share of older people and children beyond reach is in the top group under each threshold. One that enters under a single threshold is not kept.",
         "",
-        f"| Municipality code | Largest community | Regional unit | Residents (grid) | Aged 65+ or under 15 | Share beyond {_label(mid)} | No hospital on its land | Burnt share |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        f"| Municipality | Region | Residents (grid) | Aged 65+ or under 15 | Share beyond {_label(mid)} | No hospital on its land | Burnt share |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     rob = dimoi[dimoi[f"robust_priority_{family}"] == True]
     for _, r in rob.head(40).iterrows():
-        lines.append(f"| {r['dimos_code']} | {r['largest_community']} | {r['region_name']} | {_fmt(r['grid_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}'] * 100:.0f} % | {_fmt(r['population_no_hospital_on_landmass'])} | {_fmt(r['burnt_share_pct'], 1)} % |")
+        lines.append(f"| {r['municipality']} ({r['dimos_code']}) | {r['region']} | {_fmt(r['grid_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}'] * 100:.0f} % | {_fmt(r['population_no_hospital_on_landmass'])} | {_fmt(r['burnt_share_pct'], 1)} % |")
     if len(rob) > 40:
         lines.append(f"| and {len(rob) - 40} more in the workbook | | | | | | | |")
     crob = communities[communities[f"robust_priority_{family}"] == True]
@@ -406,7 +449,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         "## Limits",
         "",
-        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Where there is no hospital on the island or peninsula, the route needs a ferry whose duration the map often does not hold, so those cells count as beyond every threshold and are left out of the mean travel times. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipality codes are the first four digits of the ELSTAT code of each local community; the workbook names each municipality by its largest community, not by its official name. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
+        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Where there is no hospital on the island or peninsula, the route needs a ferry whose duration the map often does not hold, so those cells count as beyond every threshold and are left out of the mean travel times. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipalities and regions carry their official names and codes from the ELSTAT table of the 2021 census by settlement; the grid sums for a municipality can differ from the ELSTAT count where a 1 km square straddles a boundary, above all in dense cities. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
         "",
         "## Sources",
         "",
@@ -556,9 +599,33 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
 
         region_names = cells.groupby("lau_id")["region_name"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else None)
         units["region_name"] = units["lau_id"].map(region_names)
+        admin = None
+        admin_info = {"used": False}
+        try:
+            admin = admin_table(src.get("admin", cfg["admin"]["name"], cfg["admin"]["url"], ".xlsx"))
+            codes = set(cells["dimos_code"])
+            matched = codes & set(admin["dimos_code"])
+            admin_info = {"used": True, "municipalities_in_file": int(len(admin)), "codes_in_grid": int(len(codes)), "codes_matched": int(len(matched)), "codes_unmatched": sorted(codes - matched)}
+            cells["region"] = cells["dimos_code"].map(admin.set_index("dimos_code")["region"]).fillna("UNMATCHED")
+            preflight.append({"check": "ELSTAT names of municipalities and regions", "ok": len(matched) == len(codes), "error": None if len(matched) == len(codes) else f"{len(codes) - len(matched)} municipal codes not found"})
+        except Exception as exc:
+            admin_info = {"used": False, "error": str(exc)}
+            cells["region"] = cells["region_id"].str[:4]
+            preflight.append({"check": "ELSTAT names of municipalities and regions", "ok": False, "error": str(exc)})
         top_share = float(acc["top_share"])
         communities = community_table(cells, units, families, top_share)
         dimoi = dimos_table(cells, communities, families, top_share)
+        if admin is not None:
+            dimoi = admin.merge(dimoi, on="dimos_code", how="right")
+            dimoi["municipality"] = dimoi["municipality"].fillna(dimoi["largest_community"])
+            cols = ["dimos_code", "municipality", "regional_unit", "region"] + [c for c in dimoi.columns if c not in ("dimos_code", "municipality", "regional_unit", "region", "region_code")]
+            dimoi = dimoi[cols]
+            communities = communities.merge(admin[["dimos_code", "municipality", "region"]], on="dimos_code", how="left")
+        else:
+            dimoi["municipality"] = dimoi["largest_community"]
+            dimoi["region"] = dimoi["dimos_code"].map(cells.groupby("dimos_code")["region"].first())
+            dimoi["elstat_population"] = np.nan
+        regions_t = region_table(cells, dimoi, families, top_share)
         check = checks(cells, cfg)
         family, mid = lead(families)
 
@@ -578,6 +645,8 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             "communities": int(len(units)),
             "communities_without_cells": int((communities["cells"].fillna(0) == 0).sum()),
             "dimoi": int(len(dimoi)),
+            "regions": int(len(regions_t)),
+            "admin": admin_info,
             "landmasses": int(len(parts)),
             "join_land_m": float(acc.get("join_land_m", 0)),
             "cells_without_landmass": int((cells["landmass_id"] < 0).sum()),
@@ -619,6 +688,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         hosp_out = pd.DataFrame(hosp.drop(columns="geometry"))
         hosp_out["landmass_id"] = hosp_land
         with pd.ExcelWriter(out_dir / "egsupf-data.xlsx") as xw:
+            regions_t.to_excel(xw, sheet_name="Regions", index=False)
             dimoi.to_excel(xw, sheet_name="Municipalities", index=False)
             communities.to_excel(xw, sheet_name="Communities", index=False)
             pd.DataFrame(check).to_excel(xw, sheet_name="Checks", index=False)
@@ -627,7 +697,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
         (out_dir / "sources.json").write_text(json.dumps({"retrieved": src.items, "grid": ginfo, "grid_columns": all_cols}, ensure_ascii=False, indent=2), encoding="utf-8")
         (out_dir / "preflight.json").write_text(json.dumps(preflight, ensure_ascii=False, indent=2), encoding="utf-8")
-        (out_dir / "report.md").write_text(report(summary, dimoi, communities, check, src.items), encoding="utf-8")
+        (out_dir / "report.md").write_text(report(summary, dimoi, communities, check, src.items, regions_t), encoding="utf-8")
         print(f"done: {len(cells)} cells, {len(dimoi)} municipalities, {len(units)} communities, checks passed: {summary['checks_passed']}", flush=True)
         return summary
     finally:

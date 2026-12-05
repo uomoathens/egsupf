@@ -109,6 +109,21 @@ def write_flood(path):
     gpd.GeoDataFrame({"cell_id": ["a", "b", "c"], "flooded_share_cems_maximum": [0.5, 0.2, 0.0]}, geometry=geoms, crs=3035).to_file(path, layer="cells", driver="GPKG")
 
 
+def write_admin(path):
+    rows = [
+        (1, 0, " ", " ", " ", "ΣΥΝΟΛΟ ΧΩΡΑΣ", 4160),
+        (2, 3, "1", "31", " ", "ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ", 4000),
+        (3, 4, "1", "31", "01", "ΠΕΡΙΦΕΡΕΙΑΚΗ ΕΝΟΤΗΤΑ ΛΑΡΙΣΑΣ", 4000),
+        (4, 5, "1", "31", "0101", "ΔΗΜΟΣ ΔΟΚΙΜΗΣ", 4000),
+        (5, 3, "4", "62", " ", "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ", 160),
+        (6, 4, "4", "62", "02", "ΠΕΡΙΦΕΡΕΙΑΚΗ ΕΝΟΤΗΤΑ ΝΗΣΟΥ", 160),
+        (7, 5, "4", "62", "0201", "ΔΗΜΟΣ ΝΗΣΟΥ", 170),
+        (8, 7, "4", "62", "02010101", "Δημοτική Κοινότητα Νήσου", 170),
+    ]
+    df = pd.DataFrame(rows, columns=["Α/Α", "Γεωγραφικό επίπεδο", "NUTS1", "NUTS2", "Γεωγραφικός κωδικός", "Περιγραφή", "Μόνιμος πληθυσμός"])
+    df.to_excel(path, index=False)
+
+
 CONFIG = """
 [analysis]
 country = "EL"
@@ -133,6 +148,10 @@ id = ["LAU_ID"]
 label = ["LAU_NAME"]
 population = ["POP_2021"]
 country = ["CNTR_CODE"]
+
+[admin]
+name = "test admin"
+url = "https://t/admin.xlsx"
 
 [regions]
 name = "test nuts"
@@ -193,7 +212,9 @@ def result(tmp_path):
         "https://t/schools.csv": tmp_path / "schools.csv",
         "https://t/phase-c.xlsx": tmp_path / "phase-c.xlsx",
         "https://t/cells.gpkg": tmp_path / "cells.gpkg",
+        "https://t/admin.xlsx": tmp_path / "admin.xlsx",
     }
+    write_admin(files["https://t/admin.xlsx"])
     write_lau(files["https://t/lau.gpkg"])
     write_nuts(files["https://t/nuts.geojson"])
     write_grid(files["https://t/grid.zip"], tmp_path)
@@ -243,6 +264,7 @@ def routed(result, tmp_path):
         "https://t/schools.csv": out.parent / "schools.csv",
         "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
         "https://t/cells.gpkg": out.parent / "cells.gpkg",
+        "https://t/admin.xlsx": out.parent / "admin.xlsx",
     }.items()}
     meta = out.parent / "meta.json"
     meta.write_text(json.dumps({"url": "https://t/roads.pbf", "file": "greece-261204.osm.pbf", "sha256": "ab" * 32, "bytes": 1, "retrieved_at": "2026-12-05T00:00:00+00:00"}), encoding="utf-8")
@@ -314,6 +336,13 @@ def test_robust_priority_is_the_island(result):
     assert bool(dimoi.loc[0, "robust_priority_km"])
     assert dimoi.loc[1, "grid_population"] == 4000
     assert dimoi.loc[1, "largest_community"] == "ΔΗΜΟΣ Β"
+    assert dimoi.loc[0, "municipality"] == "ΔΗΜΟΣ ΝΗΣΟΥ"
+    assert dimoi.loc[1, "region"] == "ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ"
+    assert dimoi.loc[0, "elstat_population"] == 170
+    regions = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Regions")
+    assert set(regions["region"]) == {"ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ", "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ"}
+    assert regions["grid_population"].sum() == 4160
+    assert summary["admin"]["codes_matched"] == 2
     assert dimoi.loc[1, "communities"] == 2
 
 
@@ -355,7 +384,7 @@ def test_outputs_written(result):
     for name in ("cells.gpkg", "egsupf-data.xlsx", "summary.json", "sources.json", "preflight.json", "report.md"):
         assert (out / name).exists()
     sources = json.loads((out / "sources.json").read_text(encoding="utf-8"))
-    assert {s["key"] for s in sources["retrieved"]} == {"municipalities", "regions", "grid", "hospitals", "schools", "thrive_wildfire", "thrive_flood"}
+    assert {s["key"] for s in sources["retrieved"]} == {"municipalities", "regions", "grid", "hospitals", "schools", "thrive_wildfire", "thrive_flood", "admin"}
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "within tolerance" in report
     assert chr(8211) not in report and chr(8212) not in report
@@ -373,10 +402,33 @@ def test_site_page(routed):
     assert island["priority"] is True
     assert island["min"] is None
     assert all(c[2] == -1 for c in data["cells"] if c[6] == data["dimoi"].index(island))
+    assert island["name"] == "ΔΗΜΟΣ ΝΗΣΟΥ"
+    assert island["region"] == "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ"
+    assert island["ru"] == "ΠΕΡΙΦΕΡΕΙΑΚΗ ΕΝΟΤΗΤΑ ΝΗΣΟΥ"
+    assert island["elstat"] == 170
+    assert island["topComm"] and island["topComm"][0][1] >= island["topComm"][-1][1]
+    assert {r["name"] for r in data["regions"]} == {"ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ", "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ"}
     html = render(data)
     assert html.startswith("<!DOCTYPE html>")
     assert "__DATA__" not in html
+    assert 'id="regSel"' in html and 'id="muniSel"' in html
     assert chr(8211) not in html and chr(8212) not in html
+
+
+def test_region_workbooks(routed, tmp_path):
+    from egsupf.regions import run as run_regions
+
+    summary, out = routed
+    root = tmp_path / "results"
+    import shutil
+    shutil.copytree(out, root / "data")
+    run_regions(root, root / "regions")
+    files = sorted(x.name for x in (root / "regions").glob("*.xlsx"))
+    assert files == ["ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ.xlsx", "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ.xlsx"]
+    book = pd.ExcelFile(root / "regions" / "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ.xlsx")
+    assert {"Σύνοψη", "Δήμοι", "Κοινότητες", "Πηγές"} <= set(book.sheet_names)
+    dimoi = pd.read_excel(book, sheet_name="Δήμοι")
+    assert len(dimoi) == 1 and dimoi.iloc[0, 1] == "ΔΗΜΟΣ ΝΗΣΟΥ" and str(dimoi.iloc[0, 0]).endswith("201")
 
 
 def test_model_and_page(routed, tmp_path):

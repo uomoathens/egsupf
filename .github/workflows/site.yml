@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - src/egsupf/site.py
+      - src/egsupf/regions.py
       - .github/workflows/site.yml
 
 permissions:
@@ -37,9 +38,11 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin main
             git reset --hard origin/main
+            egsupf regions --results results --out results/regions
             egsupf site --results results/data --out docs/index.html
             touch docs/.nojekyll
             git add docs
+            if [ -d results/regions ]; then git add results/regions; fi
             if git diff --cached --quiet; then
               echo "The page already matches the latest results"
               exit 0

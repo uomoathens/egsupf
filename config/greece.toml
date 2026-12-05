@@ -25,6 +25,10 @@ label = ["LAU_NAME"]
 population = ["POP_2021"]
 country = ["CNTR_CODE"]
 
+[admin]
+name = "ELSTAT, 2021 Population and Housing Census, resident population by settlement (official names and codes of regions, regional units and municipalities)"
+url = "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx"
+
 [regions]
 name = "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)"
 url = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson"

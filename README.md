@@ -56,7 +56,19 @@ egsupf data
 
 After every run of the data step, the workflow `site` rebuilds the interactive page `docs/index.html` from the results, in English and Greek, and GitHub Pages publishes it.
 
-`egsupf model` trains, checks and explains the network on the results of the data step. `egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
+`egsupf regions` writes the workbook of each Region. `egsupf model` trains, checks and explains the network on the results of the data step. `egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
+
+## For each Region and each Municipality
+
+The results are organised the way the Greek State is organised, so that a Regional Governor or a Mayor finds their own area at once. Version 0.5.0 reads the official list of ELSTAT with the 13 Regions, the 75 regional units and the 332 municipalities of the 2021 census, together with the self-governed Mount Athos, with their official names and resident population, and attaches every square kilometre, every local community and every unit of the plan to its Municipality and its Region. All 333 municipal codes of the map match the codes of ELSTAT.
+
+On the [interactive page](https://uomoathens.github.io/egsupf/) the reader chooses a Region and then a Municipality. The map zooms to the area, the charts keep only its municipalities, and a card shows how many older people and children live beyond reach, which communities are worst off and which units of the plan would bring them within 45 minutes.
+
+Each Region also has its own workbook in Greek in [`results/regions`](https://github.com/uomoathens/egsupf/tree/main/results/regions), with five sheets: a summary, all its municipalities, all its local communities, the units of the plan that serve it, and the sources. The workbooks are rebuilt automatically after every run.
+
+| Source | Use |
+| --- | --- |
+| [ELSTAT, permanent population 2021 by municipality and settlement](https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx) | official names of Regions, regional units and municipalities, and their resident population |
 
 ## The plan: where new health units would help most
 

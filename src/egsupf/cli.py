@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--config", default="config/greece.toml")
     pl.add_argument("--results", default="results/data")
     pl.add_argument("--out", default="results/plan")
+    rg = sub.add_parser("regions", help="write one workbook per region, in Greek, for regional and municipal authorities")
+    rg.add_argument("--results", default="results")
+    rg.add_argument("--out", default="results/regions")
     s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
     s.add_argument("--results", default="results/data")
     s.add_argument("--out", default="docs/index.html")
@@ -67,6 +70,11 @@ def main(argv: list[str] | None = None) -> int:
         from egsupf.plan import run as run_plan
 
         run_plan(Path(args.results), Path(args.out), load_config(Path(args.config)).get("plan", {}))
+        return 0
+    if args.command == "regions":
+        from egsupf.regions import run as run_regions
+
+        run_regions(Path(args.results), Path(args.out))
         return 0
     if args.command == "site":
         from egsupf.site import write
