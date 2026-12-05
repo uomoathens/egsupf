@@ -6,7 +6,7 @@
 
 **[See the interactive results →](https://uomoathens.github.io/egsupf/)**
 
-EGSUPF is the companion software to the framework of the same name in the book *City of the Future: Data-Driven Urban Design and AI Innovation* (Springer, forthcoming). It is also a companion of [THRIVE](https://github.com/uomoathens/thrive), the software of the book *AI for Resilient Cities*, and reads THRIVE's published results on floods and wildfires.
+EGSUPF is the companion software to the framework of the same name in the book *City of the Future: Data-Driven Urban Design and AI Innovation* (Springer, forthcoming). It is also a companion of [THRIVE](https://github.com/uomoathens/thrive), the software of the book *AI for Resilient Cities*, and reads THRIVE's published results on floods and wildfires. Its sister project [BUARO](https://github.com/uomoathens/buaro) studies heat and street trees in Attica. The results of all three are on interactive pages: [EGSUPF](https://uomoathens.github.io/egsupf/), [THRIVE](https://uomoathens.github.io/thrive/) and [BUARO](https://uomoathens.github.io/buaro/).
 
 The book asks a plain question: when a country decides where to build the next hospital, school or service, does the money go where people need it most? EGSUPF answers it for the whole of Greece, one square kilometre at a time, with official data only.
 
@@ -19,8 +19,8 @@ For each 1 km cell it records:
 - how many people live there, how many are aged 65 or over and how many are under 15, from the 2021 census;
 - how many minutes it takes by car to reach the nearest public general hospital, over the road network of Greece, ferries included where the map gives their duration;
 - how far that hospital is in a straight line on the same piece of land, so that an island without a hospital counts as having none, whatever the distance across the sea;
-- how much of its regional unit has burnt since 2016, from THRIVE Phase 3;
-- how much of it was under water in Storm Daniel, from THRIVE Phase 1, for the cells of Thessaly.
+- how much of its regional unit has burnt since 2016, from [THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c);
+- how much of it was under water in Storm Daniel, from [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), for the cells of Thessaly.
 
 It then counts the older people and children who live beyond 30, 45 and 60 minutes of a hospital, and beyond 20, 30 and 45 km, and adds them up for each municipality (333 codes in the 2021 file) and each of the 6,137 local communities. A municipality is listed as a priority only if it ranks in the top tenth under every one of the three travel times, so the list does not depend on a single choice of threshold.
 
@@ -34,9 +34,9 @@ Every source is official, except the road map, which comes from OpenStreetMap, t
 | Local communities | Eurostat GISCO, Local Administrative Units 2021; municipalities are formed from the first four digits of their ELSTAT code |
 | Regional units | Eurostat GISCO, NUTS 2021 level 3 |
 | Hospitals | Eurostat GISCO, healthcare services, as reported by Greece; the reference date is read from the file |
-| Roads | OpenStreetMap, © OpenStreetMap contributors, Open Database License 1.0, Geofabrik extract for Greece, routed with OSRM inside the workflow |
-| Wildfires | THRIVE Phase 3, burnt area by regional unit from EFFIS, checked against the Hellenic Parliamentary Budget Office |
-| Floods | THRIVE Phase 1, Copernicus Emergency Management Service, activation EMSR692 |
+| Roads | OpenStreetMap, © OpenStreetMap contributors, Open Database License 1.0, [Geofabrik](https://download.geofabrik.de/europe/greece.html) extract for Greece, routed with [OSRM](https://github.com/Project-OSRM/osrm-backend) inside the workflow |
+| Wildfires | [THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c), burnt area by regional unit from EFFIS, checked against the Hellenic Parliamentary Budget Office |
+| Floods | [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), Copernicus Emergency Management Service, activation EMSR692 |
 
 Schools are downloaded too, from Eurostat GISCO education services, but about three in ten records of the Greek file carry no coordinates, so schools are reported and not ranked until a more complete official source is found.
 
@@ -60,7 +60,7 @@ After every run of the data step, the workflow `site` rebuilds the interactive p
 
 ## What the network of the book adds
 
-Version 0.3.0 adds the network of the framework. Every inhabited square kilometre is a node of a graph, joined to the cells around it on the same land, and two graph layers pass information between neighbours, as in the book. For each place the network learns the share of older people and children within 15 km who live beyond 45 minutes of a hospital, from eight features: residents, the shares aged 65+ and under 15, the employment rate, the minutes to a hospital, whether a sea crossing is needed, the burnt share of the regional unit (THRIVE Phase 3) and the share under water in Storm Daniel (THRIVE Phase 1). The loss gives more weight to places with more older people and children, an L2 penalty keeps the weights small, and the priority of each place is a softmax of the network's output.
+Version 0.3.0 adds the network of the framework. Every inhabited square kilometre is a node of a graph, joined to the cells around it on the same land, and two graph layers pass information between neighbours, as in the book. For each place the network learns the share of older people and children within 15 km who live beyond 45 minutes of a hospital, from eight features: residents, the shares aged 65+ and under 15, the employment rate, the minutes to a hospital, whether a sea crossing is needed, the burnt share of the regional unit ([THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c)) and the share under water in Storm Daniel ([THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b)). The loss gives more weight to places with more older people and children, an L2 penalty keeps the weights small, and the priority of each place is a softmax of the network's output.
 
 The network is checked on regions it has not seen: it is trained again with each of the 13 regions of Greece held out in turn, and compared on the held-out region with a linear model on the same features without the graph. Every prediction is then split exactly into the part each feature adds, with Shapley values against a typical Greek place.
 
