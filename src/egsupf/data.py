@@ -1,0 +1,521 @@
+import json
+import shutil
+import tempfile
+import time
+import tomllib
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from egsupf import __version__
+from egsupf.access import grouped_lattice_sum, nearest_km, robust_top, top_set, underserved
+from egsupf.download import Fetcher
+
+
+def load_config(path: Path) -> dict:
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def _find(columns, names):
+    lower = {str(c).lower(): c for c in columns}
+    return next((lower[n.lower()] for n in names if n.lower() in lower), None)
+
+
+def _need(columns, names, what):
+    col = _find(columns, names)
+    if col is None:
+        raise KeyError(f"no {what} column among {names}; columns are: {sorted(map(str, columns))}")
+    return col
+
+
+def _count(series) -> pd.Series:
+    v = pd.to_numeric(series, errors="coerce")
+    return v.where(v >= 0)
+
+
+class Sources:
+    def __init__(self, fetcher: Fetcher, work: Path):
+        self.fetcher = fetcher
+        self.work = work
+        self.items = []
+
+    def get(self, key: str, name: str, url: str, suffix: str) -> Path:
+        path = self.work / f"{key}{suffix}"
+        started = time.time()
+        digest = self.fetcher.to_file(url, path)
+        self.items.append({
+            "key": key,
+            "name": name,
+            "url": url,
+            "sha256": digest,
+            "bytes": path.stat().st_size,
+            "retrieved_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "seconds": round(time.time() - started, 1),
+        })
+        print(f"downloaded {key}: {path.stat().st_size:,} bytes from {url}", flush=True)
+        return path
+
+
+
+def regions(path: Path, crs: int):
+    import geopandas as gpd
+
+    gdf = gpd.read_file(path)
+    col = "NUTS_ID" if "NUTS_ID" in gdf.columns else "id"
+    name = next((c for c in ("NAME_LATN", "NUTS_NAME", "NAME") if c in gdf.columns), col)
+    gdf = gdf.rename(columns={col: "region_id", name: "region_name"})[["region_id", "region_name", "geometry"]].to_crs(crs)
+    gdf["region_id"] = gdf["region_id"].astype(str)
+    gdf["country"] = gdf["region_id"].str[:2]
+    return gdf
+
+
+def municipalities(path: Path, cfg: dict, country: str, crs: int):
+    import geopandas as gpd
+    import pyogrio
+
+    fields = list(pyogrio.read_info(path)["fields"])
+    cntr = _need(fields, cfg["country"], "country")
+    gdf = gpd.read_file(path, where=f"{cntr} = '{country}'")
+    if gdf.empty:
+        raise ValueError(f"no local administrative units with {cntr} = {country}")
+    lid = _need(gdf.columns, cfg["id"], "unit id")
+    lname = _need(gdf.columns, cfg["label"], "unit name")
+    lpop = _find(gdf.columns, cfg["population"])
+    out = gpd.GeoDataFrame({
+        "lau_id": gdf[lid].astype(str).to_numpy(),
+        "lau_name": gdf[lname].astype(str).to_numpy(),
+        "lau_population": _count(gdf[lpop]).to_numpy() if lpop else np.nan,
+    }, geometry=gdf.geometry.to_numpy(), crs=gdf.crs).to_crs(crs)
+    return out
+
+
+def landmasses(units):
+    import geopandas as gpd
+
+    merged = units.geometry.union_all() if hasattr(units.geometry, "union_all") else units.geometry.unary_union
+    parts = gpd.GeoDataFrame(geometry=[merged], crs=units.crs).explode(index_parts=False).reset_index(drop=True)
+    parts["landmass_id"] = np.arange(len(parts))
+    parts["landmass_km2"] = parts.geometry.area / 1e6
+    return parts[["landmass_id", "landmass_km2", "geometry"]]
+
+
+def _attach(points, polygons, columns, max_m: float):
+    import geopandas as gpd
+
+    left = gpd.GeoDataFrame({"_row": np.arange(len(points))}, geometry=points.geometry.to_numpy(), crs=points.crs)
+    hit = gpd.sjoin(left, polygons[columns + ["geometry"]], how="left", predicate="within")
+    hit = hit.drop_duplicates("_row").set_index("_row")
+    out = pd.DataFrame(index=np.arange(len(points)))
+    for c in columns:
+        out[c] = hit[c].reindex(out.index)
+    missing = out[columns[0]].isna().to_numpy()
+    out["matched"] = np.where(missing, "nearest", "inside")
+    if missing.any():
+        near = gpd.sjoin_nearest(left[missing], polygons[columns + ["geometry"]], how="left", max_distance=max_m, distance_col="_d")
+        near = near.drop_duplicates("_row").set_index("_row")
+        for c in columns:
+            out.loc[near.index, c] = near[c]
+        still = out[columns[0]].isna().to_numpy()
+        out.loc[still, "matched"] = "none"
+    return out
+
+
+def grid_member(path: Path, cfg: dict, work: Path) -> tuple[Path, str, dict]:
+    import pyogrio
+
+    info = {}
+    with zipfile.ZipFile(path) as zf:
+        info["zip_members"] = zf.namelist()
+        members = [m for m in zf.namelist() if m.lower().endswith(".gpkg")]
+        if not members:
+            raise ValueError(f"no GeoPackage inside {path.name}; it holds: {zf.namelist()}")
+        for m in members:
+            target = work / Path(m).name
+            with zf.open(m) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1 << 20)
+            for lname, _ in pyogrio.list_layers(target):
+                cols = list(pyogrio.read_info(target, layer=lname)["fields"])
+                if _find(cols, cfg["population"]) is not None:
+                    info.update({"member": m, "layer": lname, "columns": cols})
+                    return target, lname, info
+            target.unlink()
+    raise KeyError(f"no layer with a population column among {cfg['population']} in {members}")
+
+
+def grid_cells(gpkg: Path, layer: str, area, cfg: dict, crs: int):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    pad = float(cfg["cell_size_m"])
+    minx, miny, maxx, maxy = area.total_bounds
+    raw = gpd.read_file(gpkg, layer=layer, bbox=(minx - pad, miny - pad, maxx + pad, maxy + pad))
+    if raw.crs is None or raw.crs.to_epsg() != crs:
+        raw = raw.to_crs(crs)
+    g = cfg["grid"]
+    cols = {
+        "population": _need(raw.columns, g["population"], "population"),
+        "over65": _need(raw.columns, g["over65"], "age 65 and over"),
+        "under15": _need(raw.columns, g["under15"], "age under 15"),
+        "age15to64": _need(raw.columns, g["age15to64"], "age 15 to 64"),
+        "employed": _find(raw.columns, g["employed"]),
+    }
+    frame = pd.DataFrame({k: (_count(raw[v]) if v else pd.Series(np.nan, index=raw.index)) for k, v in cols.items()})
+    frame = frame[frame["population"].fillna(0) > 0]
+    raw = raw.loc[frame.index]
+    centroids = raw.geometry.centroid
+    half = pad / 2
+    cells = gpd.GeoDataFrame(frame.reset_index(drop=True), geometry=[box(p.x - half, p.y - half, p.x + half, p.y + half) for p in centroids], crs=crs)
+    cells["x"] = centroids.x.to_numpy()
+    cells["y"] = centroids.y.to_numpy()
+    return cells, {k: v for k, v in cols.items()}, sorted(map(str, raw.columns))
+
+
+def facilities(path: Path, crs: int):
+    import geopandas as gpd
+
+    df = pd.read_csv(path, encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    lat = pd.to_numeric(df.get("lat"), errors="coerce")
+    lon = pd.to_numeric(df.get("lon"), errors="coerce")
+    ok = lat.notna() & lon.notna()
+    gdf = gpd.GeoDataFrame(df[ok].reset_index(drop=True), geometry=gpd.points_from_xy(lon[ok], lat[ok]), crs=4326).to_crs(crs)
+    return gdf, int((~ok).sum())
+
+
+def hospital_filter(h, cfg: dict):
+    keep = pd.Series(True, index=h.index)
+    if cfg.get("public_private"):
+        keep &= h["public_private"].str.strip().str.upper().isin([v.upper() for v in cfg["public_private"]])
+    if cfg.get("facility_type"):
+        keep &= h["facility_type"].str.strip().isin(cfg["facility_type"])
+    return h[keep].reset_index(drop=True)
+
+
+def school_filter(s, level: str):
+    levels = s["levels"].fillna("").astype(str).str.replace(r"[^0-9]+", " ", regex=True).str.split()
+    keep = levels.apply(lambda xs: level in xs)
+    return s[keep].reset_index(drop=True), int((s["levels"].fillna("").astype(str).str.strip() == "").sum())
+
+
+def wildfire_by_region(path: Path, sheet: str) -> tuple[pd.DataFrame, list]:
+    df = pd.read_excel(path, sheet_name=sheet)
+    need = {"region_id", "year", "burnt_ha", "area_ha"}
+    if not need <= set(df.columns):
+        raise KeyError(f"sheet {sheet} lacks {sorted(need - set(df.columns))}")
+    years = sorted(int(y) for y in df["year"].dropna().unique())
+    agg = df.groupby("region_id").agg(burnt_ha=("burnt_ha", "sum"), area_ha=("area_ha", "first")).reset_index()
+    agg["burnt_share_pct"] = agg["burnt_ha"] / agg["area_ha"] * 100.0
+    agg["region_id"] = agg["region_id"].astype(str)
+    return agg[["region_id", "burnt_share_pct"]], years
+
+
+def flood_by_cell(path: Path, column: str, crs: int) -> pd.DataFrame:
+    import geopandas as gpd
+
+    gdf = gpd.read_file(path)
+    if column not in gdf.columns:
+        raise KeyError(f"no column {column} in THRIVE cells; columns are {sorted(gdf.columns)}")
+    if gdf.crs is None or gdf.crs.to_epsg() != crs:
+        gdf = gdf.to_crs(crs)
+    c = gdf.geometry.centroid
+    return pd.DataFrame({"key": _keys(c.x.to_numpy(), c.y.to_numpy()), "flood_share": pd.to_numeric(gdf[column], errors="coerce").to_numpy()}).dropna().drop_duplicates("key")
+
+
+def _keys(x, y):
+    return [f"{int(round(a))}_{int(round(b))}" for a, b in zip(x, y)]
+
+
+def unit_table(cells: pd.DataFrame, units, thresholds, top_share: float):
+    g = cells.groupby("lau_id")
+    finite = cells[np.isfinite(cells["dist_hospital_km"])]
+    t = pd.DataFrame({
+        "grid_population": g["population"].sum(),
+        "over65": g["over65"].sum(),
+        "under15": g["under15"].sum(),
+        "vulnerable": g["vulnerable"].sum(),
+        "cells": g.size(),
+        "population_no_hospital_on_landmass": cells[~np.isfinite(cells["dist_hospital_km"])].groupby("lau_id")["population"].sum(),
+        "mean_km_to_hospital": (finite["population"] * finite["dist_hospital_km"]).groupby(finite["lau_id"]).sum() / finite.groupby("lau_id")["population"].sum(),
+        "mean_km_to_school": (cells["population"] * cells["dist_school_km"].where(np.isfinite(cells["dist_school_km"]))).groupby(cells["lau_id"]).sum() / cells[np.isfinite(cells["dist_school_km"])].groupby("lau_id")["population"].sum(),
+        "burnt_share_pct": g["burnt_share_pct"].first(),
+        "flood_exposed_population": (cells["population"] * cells["flood_share"].fillna(0)).groupby(cells["lau_id"]).sum(),
+    }).fillna({"population_no_hospital_on_landmass": 0.0, "flood_exposed_population": 0.0})
+    shares = {}
+    for th in thresholds:
+        col = f"underserved_{th}km"
+        t[col] = g[col].sum()
+        t[f"share_underserved_{th}km"] = np.where(t["vulnerable"] > 0, t[col] / t["vulnerable"], 0.0)
+        t[f"max_catchment_need_{th}km"] = g[f"catchment_need_{th}km"].max()
+        shares[th] = t[f"share_underserved_{th}km"].to_numpy()
+    keys = list(t.index)
+    robust = robust_top(keys, shares, top_share)
+    counts = {k: 0 for k in keys}
+    for th, v in shares.items():
+        for k in top_set(keys, v, top_share):
+            counts[k] += 1
+    t["top_under_thresholds"] = [counts[k] for k in keys]
+    t["robust_priority"] = [k in robust for k in keys]
+    meta = pd.DataFrame(units.drop(columns="geometry")).set_index("lau_id")
+    t = meta.join(t, how="left")
+    t["grid_population"] = t["grid_population"].fillna(0.0)
+    t["difference_vs_lau"] = t["grid_population"] - t["lau_population"]
+    t = t.reset_index().rename(columns={"index": "lau_id"})
+    return t.sort_values(["robust_priority", f"share_underserved_{thresholds[len(thresholds) // 2]}km"], ascending=[False, False]).reset_index(drop=True)
+
+
+def checks(cells: pd.DataFrame, cfg: dict) -> list[dict]:
+    out = []
+    totals = {"population": cells["population"].sum(), "over65": cells["over65"].sum()}
+    for c in cfg.get("check", []):
+        got = float(totals.get(c["key"], float("nan")))
+        rel = (got - c["official"]) / c["official"]
+        out.append({"check": c["name"], "egsupf": round(got), "official": c["official"], "relative_difference": rel, "tolerance": c["tolerance"], "within_tolerance": bool(abs(rel) <= c["tolerance"]), "source": c["source"]})
+    return out
+
+
+def _fmt(x, digits=0):
+    if x is None or (isinstance(x, float) and not np.isfinite(x)):
+        return "n/a"
+    return f"{x:,.{digits}f}"
+
+
+def report(summary: dict, units: pd.DataFrame, check: list[dict], sources: list[dict]) -> str:
+    th = summary["thresholds_km"]
+    mid = th[len(th) // 2]
+    ok = all(c["within_tolerance"] for c in check)
+    lines = [
+        "# EGSUPF data step: who lives far from a hospital, across all of Greece",
+        "",
+        "Generated automatically by `egsupf data`. `sources.json` records every file that was downloaded, when, and its SHA-256 fingerprint.",
+        "",
+        "## Verdict on the data",
+        "",
+        "The grid matches the official census totals within tolerance, so the tables below can be used." if ok else "The grid does NOT match the official census totals. Nothing is built on these tables until the difference is explained.",
+        "",
+        "| Check | EGSUPF | Official | Difference | Within tolerance | Source |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for c in check:
+        lines.append(f"| {c['check']} | {_fmt(c['egsupf'])} | {_fmt(c['official'])} | {c['relative_difference'] * 100:+.2f} % | {'yes' if c['within_tolerance'] else 'no'} | {c['source']} |")
+    lines += [
+        "",
+        "## What was used",
+        "",
+        f"- Census grid: {summary['grid_label']}, {summary['cells']:,} populated cells of 1 km in Greece.",
+        f"- Local administrative units: {summary['units']:,}, on {summary['landmasses']:,} separate pieces of land (mainland and islands).",
+        f"- Hospitals: {summary['hospitals_used']:,} of {summary['hospitals_all']:,} in the file (filter: {summary['hospital_filter']}).",
+        f"- Schools teaching level {summary['school_level']}: {summary['schools_used']:,} of {summary['schools_all']:,} in the file. Records without a level: {summary['schools_without_level']:,}.",
+        f"- Wildfires: burnt share of each regional unit, {summary['wildfire_years'][0]} to {summary['wildfire_years'][-1]}, from THRIVE Phase 3." if summary.get("wildfire_years") else "- Wildfires: not available in this run.",
+        f"- Floods: share of each cell under water in Storm Daniel, from THRIVE Phase 1, for {summary['flood_cells']:,} cells in Thessaly." if summary.get("flood_cells") else "- Floods: not available in this run.",
+        "",
+        "## People far from a general hospital",
+        "",
+        "Distance is measured in a straight line from the centre of each 1 km cell to the nearest public general hospital on the same piece of land. Someone on an island without a hospital has no hospital on their land, whatever the distance across the sea.",
+        "",
+        "| Threshold | Residents aged 65+ or under 15 beyond it | Share of all aged 65+ or under 15 |",
+        "| --- | --- | --- |",
+    ]
+    for t in th:
+        lines.append(f"| {t} km | {_fmt(summary['underserved'][str(t)])} | {summary['underserved_share'][str(t)] * 100:.1f} % |")
+    lines += [
+        "",
+        f"Residents with no public general hospital on their own piece of land: {_fmt(summary['no_hospital_on_landmass'])}.",
+        "",
+        f"## Units that rank in the top {int(summary['top_share'] * 100)} % under every threshold",
+        "",
+        "A unit is kept here only if its share of older people and children beyond reach is in the top group under each threshold. A unit that enters only under one threshold is not kept.",
+        "",
+        f"| Unit | Residents (grid) | Aged 65+ or under 15 | Share beyond {mid} km | No hospital on its land | Burnt share of its regional unit |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    robust = units[units["robust_priority"] == True]
+    for _, r in robust.head(40).iterrows():
+        lines.append(f"| {r['lau_name']} ({r['lau_id']}) | {_fmt(r['grid_population'])} | {_fmt(r['vulnerable'])} | {r[f'share_underserved_{mid}km'] * 100:.0f} % | {_fmt(r['population_no_hospital_on_landmass'])} | {_fmt(r['burnt_share_pct'], 1)} % |")
+    if len(robust) > 40:
+        lines.append(f"| and {len(robust) - 40} more in the workbook | | | | | |")
+    lines += [
+        "",
+        "## Limits",
+        "",
+        "Straight-line distance is shorter than the road, more so in the mountains, so these figures understate how far people really are. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Schools are placed where the Ministry file places them, and some sit on the centre of their village rather than on the building. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
+        "",
+        "## Sources",
+        "",
+    ]
+    for s in sources:
+        lines.append(f"- {s['name']}: {s['url']} (retrieved {s['retrieved_at']}, SHA-256 {s['sha256'][:16]}...)")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None) -> dict:
+    import geopandas as gpd
+
+    cfg = load_config(config_path)
+    fetcher = fetcher or Fetcher()
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    a = cfg["analysis"]
+    crs, country, cell_m = int(a["crs"]), a["country"], float(a["cell_size_m"])
+    acc = cfg["access"]
+    thresholds = [int(t) for t in acc["thresholds_km"]]
+    work = Path(tempfile.mkdtemp(prefix="egsupf-"))
+    src = Sources(fetcher, work)
+    preflight = []
+    try:
+        lau_path = src.get("municipalities", cfg["municipalities"]["name"], cfg["municipalities"]["url"], ".gpkg")
+        units = municipalities(lau_path, cfg["municipalities"], country, crs)
+        print(f"local administrative units: {len(units)}", flush=True)
+        nuts = regions(src.get("regions", cfg["regions"]["name"], cfg["regions"]["url"], ".geojson"), crs)
+        parts = landmasses(units)
+        print(f"pieces of land: {len(parts)}", flush=True)
+
+        grid_errors = []
+        for url, label in zip(cfg["grid"]["urls"], cfg["grid"]["labels"]):
+            try:
+                grid_zip = src.get("grid", f"{cfg['grid']['name']}, {label}", url, ".zip")
+                gpkg, layer, ginfo = grid_member(grid_zip, cfg["grid"], work)
+                grid_label = label
+                break
+            except Exception as exc:
+                grid_errors.append({"check": f"census grid, {label}", "url": url, "ok": False, "error": str(exc)})
+                src.items = [i for i in src.items if i["url"] != url]
+        else:
+            raise RuntimeError("no version of the census grid could be used: " + json.dumps(grid_errors, ensure_ascii=False))
+        preflight.extend(grid_errors)
+        preflight.append({"check": f"census grid, {grid_label}", "ok": True, "error": None})
+        cells, used_cols, all_cols = grid_cells(gpkg, layer, units, {"cell_size_m": cell_m, "grid": cfg["grid"]}, crs)
+        gpkg.unlink(missing_ok=True)
+        grid_zip.unlink(missing_ok=True)
+        pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(cells["x"], cells["y"]), crs=crs)
+        near = nuts.cx[units.total_bounds[0] - 50000:units.total_bounds[2] + 50000, units.total_bounds[1] - 50000:units.total_bounds[3] + 50000]
+        reg = _attach(pts, near, ["region_id", "region_name", "country"], 2000)
+        keep = (reg["country"] == country).to_numpy()
+        dropped_foreign = int((reg["country"].notna() & (reg["country"] != country)).sum())
+        dropped_none = int(reg["country"].isna().sum())
+        cells = cells[keep].reset_index(drop=True)
+        reg = reg[keep].reset_index(drop=True)
+        pts = pts[keep].reset_index(drop=True)
+        cells["region_id"] = reg["region_id"].to_numpy()
+        cells["region_name"] = reg["region_name"].to_numpy()
+        lau = _attach(pts, units, ["lau_id"], 3000)
+        cells["lau_id"] = lau["lau_id"].to_numpy()
+        land = _attach(pts, parts, ["landmass_id"], 3000)
+        cells["landmass_id"] = land["landmass_id"].fillna(-1).astype(int).to_numpy()
+        print(f"Greek populated cells: {len(cells)} (foreign cells dropped {dropped_foreign}, unplaced {dropped_none})", flush=True)
+
+        cells["ages_known"] = cells["over65"].notna() & cells["under15"].notna()
+        for c in ("over65", "under15", "age15to64", "employed"):
+            cells[c] = cells[c].fillna(0.0)
+        cells["vulnerable"] = np.where(cells["ages_known"], cells["over65"] + cells["under15"], 0.0)
+        cells["employment_rate"] = np.where(cells["age15to64"] > 0, cells["employed"] / cells["age15to64"], np.nan)
+
+        hosp_all, hosp_bad = facilities(src.get("hospitals", cfg["hospitals"]["name"], cfg["hospitals"]["url"], ".csv"), crs)
+        hosp = hospital_filter(hosp_all, cfg["hospitals"])
+        hosp_land = _attach(hosp, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-2).astype(int).to_numpy()
+        school_all, school_bad = facilities(src.get("schools", cfg["schools"]["name"], cfg["schools"]["url"], ".csv"), crs)
+        schools, no_level = school_filter(school_all, str(cfg["schools"]["level"]))
+        school_land = _attach(schools, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-2).astype(int).to_numpy()
+        print(f"hospitals used {len(hosp)} of {len(hosp_all)}; schools used {len(schools)} of {len(school_all)}", flush=True)
+
+        xy = cells[["x", "y"]].to_numpy()
+        hxy = np.column_stack([hosp.geometry.x, hosp.geometry.y]) if len(hosp) else np.zeros((0, 2))
+        sxy = np.column_stack([schools.geometry.x, schools.geometry.y]) if len(schools) else np.zeros((0, 2))
+        cells["dist_hospital_km"] = nearest_km(xy, hxy, cells["landmass_id"].to_numpy(), hosp_land)
+        cells["dist_hospital_line_km"] = nearest_km(xy, hxy)
+        cells["dist_school_km"] = nearest_km(xy, sxy, cells["landmass_id"].to_numpy(), school_land)
+
+        wildfire_years = []
+        try:
+            wf, wildfire_years = wildfire_by_region(src.get("thrive_wildfire", cfg["thrive"]["name"] + ", Phase 3 wildfires", cfg["thrive"]["wildfire_url"], ".xlsx"), cfg["thrive"]["wildfire_sheet"])
+            cells = cells.merge(wf, on="region_id", how="left")
+            preflight.append({"check": "THRIVE wildfire results", "ok": True, "error": None})
+        except Exception as exc:
+            cells["burnt_share_pct"] = np.nan
+            preflight.append({"check": "THRIVE wildfire results", "ok": False, "error": str(exc)})
+        flood_cells = 0
+        try:
+            fl = flood_by_cell(src.get("thrive_flood", cfg["thrive"]["name"] + ", Phase 1 Storm Daniel cells", cfg["thrive"]["flood_url"], ".gpkg"), cfg["thrive"]["flood_column"], crs)
+            cells["key"] = _keys(cells["x"], cells["y"])
+            cells = cells.merge(fl, on="key", how="left").drop(columns="key")
+            flood_cells = int(cells["flood_share"].notna().sum())
+            preflight.append({"check": "THRIVE flood results", "ok": True, "error": None})
+        except Exception as exc:
+            cells["flood_share"] = np.nan
+            preflight.append({"check": "THRIVE flood results", "ok": False, "error": str(exc)})
+        cells["flood_known"] = cells["flood_share"].notna()
+
+        for t in thresholds:
+            cells[f"underserved_{t}km"] = underserved(cells["vulnerable"], cells["dist_hospital_km"], t)
+            cells[f"catchment_need_{t}km"] = grouped_lattice_sum(xy, cells[f"underserved_{t}km"].to_numpy(), cells["landmass_id"].to_numpy(), float(acc["catchment_km"]) * 1000.0, cell_m)
+
+        region_names = cells.groupby("lau_id")["region_name"].agg(lambda s: s.mode().iat[0] if len(s.mode()) else None)
+        units["region_name"] = units["lau_id"].map(region_names)
+        table = unit_table(cells, units, thresholds, float(acc["top_share"]))
+        check = checks(cells, cfg)
+
+        vul_total = float(cells["vulnerable"].sum())
+        summary = {
+            "egsupf_version": __version__,
+            "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "grid_label": grid_label,
+            "grid_layer": layer,
+            "grid_columns_used": used_cols,
+            "cells": int(len(cells)),
+            "cells_with_suppressed_ages": int((~cells["ages_known"]).sum()),
+            "population_in_cells_with_suppressed_ages": float(cells.loc[~cells["ages_known"], "population"].sum()),
+            "foreign_cells_dropped": dropped_foreign,
+            "unplaced_cells_dropped": dropped_none,
+            "units": int(len(units)),
+            "units_without_cells": int((table["cells"].fillna(0) == 0).sum()),
+            "landmasses": int(len(parts)),
+            "cells_without_landmass": int((cells["landmass_id"] < 0).sum()),
+            "hospitals_all": int(len(hosp_all)),
+            "hospitals_used": int(len(hosp)),
+            "hospitals_without_coordinates": hosp_bad,
+            "hospital_filter": ", ".join(f"{k} in {cfg['hospitals'][k]}" for k in ("public_private", "facility_type") if cfg["hospitals"].get(k)),
+            "hospital_types": hosp_all["facility_type"].value_counts().to_dict() if "facility_type" in hosp_all else {},
+            "hospital_reference_dates": sorted(hosp_all["ref_date"].unique().tolist()) if "ref_date" in hosp_all else [],
+            "schools_all": int(len(school_all)),
+            "schools_used": int(len(schools)),
+            "schools_without_coordinates": school_bad,
+            "schools_without_level": no_level,
+            "school_level": str(cfg["schools"]["level"]),
+            "school_reference_dates": sorted(school_all["ref_date"].unique().tolist()) if "ref_date" in school_all else [],
+            "schools_sharing_coordinates_share": float(school_all.geometry.apply(lambda p: (round(p.x), round(p.y))).duplicated(keep=False).mean()) if len(school_all) else 0.0,
+            "wildfire_years": wildfire_years,
+            "flood_cells": flood_cells,
+            "thresholds_km": thresholds,
+            "catchment_km": acc["catchment_km"],
+            "top_share": float(acc["top_share"]),
+            "vulnerable_total": vul_total,
+            "underserved": {str(t): float(cells[f"underserved_{t}km"].sum()) for t in thresholds},
+            "underserved_share": {str(t): float(cells[f"underserved_{t}km"].sum() / vul_total) if vul_total else 0.0 for t in thresholds},
+            "no_hospital_on_landmass": float(cells.loc[~np.isfinite(cells["dist_hospital_km"]), "population"].sum()),
+            "robust_priority_units": int(table["robust_priority"].sum()),
+            "checks_passed": all(c["within_tolerance"] for c in check),
+            "preflight": preflight,
+        }
+
+        geo = cells.copy()
+        for c in ("dist_hospital_km", "dist_school_km"):
+            geo[c] = geo[c].where(np.isfinite(geo[c]))
+        gpd.GeoDataFrame(geo, geometry="geometry", crs=crs).to_file(out_dir / "cells.gpkg", layer="cells", driver="GPKG")
+        hosp_out = pd.DataFrame(hosp.drop(columns="geometry"))
+        hosp_out["landmass_id"] = hosp_land
+        with pd.ExcelWriter(out_dir / "egsupf-data.xlsx") as xw:
+            table.to_excel(xw, sheet_name="Units", index=False)
+            pd.DataFrame(check).to_excel(xw, sheet_name="Checks", index=False)
+            hosp_out.to_excel(xw, sheet_name="Hospitals used", index=False)
+            pd.DataFrame(src.items).to_excel(xw, sheet_name="Sources", index=False)
+        (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
+        (out_dir / "sources.json").write_text(json.dumps({"retrieved": src.items, "grid": ginfo, "grid_columns": all_cols}, ensure_ascii=False, indent=2), encoding="utf-8")
+        (out_dir / "preflight.json").write_text(json.dumps(preflight, ensure_ascii=False, indent=2), encoding="utf-8")
+        (out_dir / "report.md").write_text(report(summary, table, check, src.items), encoding="utf-8")
+        print(f"done: {len(cells)} cells, {len(table)} units, checks passed: {summary['checks_passed']}", flush=True)
+        return summary
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

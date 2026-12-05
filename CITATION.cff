@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and the book it builds on, as below."
+title: "EGSUPF: Equity-Aware Graph Spatio-Demographic Urban Planning Framework"
+type: software
+authors:
+  - family-names: Sargiotis
+    given-names: Dimitrios
+    affiliation: "National Technical University of Athens"
+    orcid: "https://orcid.org/0009-0006-3644-4561"
+version: 0.1.0
+date-released: 2026-12-05
+license: PolyForm-Noncommercial-1.0.0
+repository-code: "https://github.com/uomoathens/egsupf"
+keywords:
+  - urban planning
+  - spatial equity
+  - access to services
+  - graph neural networks
+  - census grid
+preferred-citation:
+  type: book
+  title: "City of the Future: Data-Driven Urban Design and AI Innovation"
+  authors:
+    - family-names: Sargiotis
+      given-names: Dimitrios
+      affiliation: "National Technical University of Athens"
+      orcid: "https://orcid.org/0009-0006-3644-4561"
+  publisher:
+    name: "Springer"
+  status: in-press
+references:
+  - type: software
+    title: "THRIVE: Trustworthy Hazard-to-Recovery Intelligence for Vulnerability-aware Equity"
+    authors:
+      - family-names: Sargiotis
+        given-names: Dimitrios
+    repository-code: "https://github.com/uomoathens/thrive"
+    doi: 10.5281/zenodo.24791525

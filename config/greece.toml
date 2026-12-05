@@ -1,0 +1,67 @@
+[analysis]
+country = "EL"
+crs = 3035
+cell_size_m = 1000
+
+[grid]
+name = "Eurostat census grid 2021 (1 km), based on the 2021 census of ELSTAT"
+urls = [
+  "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip",
+  "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V2.2.zip",
+]
+labels = ["version 3 (30 May 2026)", "version 2.2 (22 January 2025)"]
+population = ["T"]
+over65 = ["Y_GE65"]
+under15 = ["Y_LT15"]
+age15to64 = ["Y_1564"]
+employed = ["EMP"]
+land = ["LAND_SURFACE"]
+
+[municipalities]
+name = "Eurostat GISCO Local Administrative Units 2021 (Kallikratis and Kleisthenis municipalities)"
+url = "https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg"
+id = ["LAU_ID"]
+label = ["LAU_NAME"]
+population = ["POP_2021"]
+country = ["CNTR_CODE"]
+
+[regions]
+name = "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)"
+url = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson"
+
+[hospitals]
+name = "Eurostat GISCO healthcare services 2023 (hospitals reported by Greece, reference date 31/12/2023)"
+url = "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv"
+public_private = ["PUBLIC"]
+facility_type = ["ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ"]
+
+[schools]
+name = "Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education)"
+url = "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv"
+level = "1"
+
+[thrive]
+name = "THRIVE results (uomoathens/thrive)"
+wildfire_url = "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx"
+wildfire_sheet = "Burnt share by region"
+flood_url = "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg"
+flood_column = "flooded_share_cems_maximum"
+
+[access]
+thresholds_km = [20, 30, 45]
+catchment_km = 15
+top_share = 0.10
+
+[[check]]
+key = "population"
+name = "Resident population, 2021 census"
+official = 10482487
+tolerance = 0.01
+source = "ELSTAT, Results of the 2021 Population and Housing Census, 17 March 2023 (resident population)"
+
+[[check]]
+key = "over65"
+name = "Residents aged 65 and over, 2021 census"
+official = 2388507
+tolerance = 0.02
+source = "ELSTAT, Results of the 2021 Population and Housing Census (persons aged 65 and over)"
