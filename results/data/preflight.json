@@ -1,0 +1,17 @@
+[
+  {
+    "check": "census grid, version 3 (30 May 2026)",
+    "ok": true,
+    "error": null
+  },
+  {
+    "check": "THRIVE wildfire results",
+    "ok": true,
+    "error": null
+  },
+  {
+    "check": "THRIVE flood results",
+    "ok": true,
+    "error": null
+  }
+]

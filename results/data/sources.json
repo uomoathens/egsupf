@@ -1,0 +1,121 @@
+{
+  "retrieved": [
+    {
+      "key": "municipalities",
+      "name": "Eurostat GISCO Local Administrative Units 2021 (Kallikratis and Kleisthenis municipalities)",
+      "url": "https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg",
+      "sha256": "3d7199c0b88040785d609dcf69ade80cf0843941b6deff4aa714a442c72f2dd6",
+      "bytes": 64643072,
+      "retrieved_at": "2026-12-05T12:27:29+00:00",
+      "seconds": 4.5
+    },
+    {
+      "key": "regions",
+      "name": "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)",
+      "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson",
+      "sha256": "554336d416056abcd1d6f3239e3d5893560ca180056971557403c6fd8ff66d2c",
+      "bytes": 28176705,
+      "retrieved_at": "2026-12-05T12:27:32+00:00",
+      "seconds": 2.6
+    },
+    {
+      "key": "grid",
+      "name": "Eurostat census grid 2021 (1 km), based on the 2021 census of ELSTAT, version 3 (30 May 2026)",
+      "url": "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip",
+      "sha256": "18a467e3d96b71dd89f0440cc184751bded45721cdff8ba778ece79d7a4f5843",
+      "bytes": 566125577,
+      "retrieved_at": "2026-12-05T12:28:04+00:00",
+      "seconds": 31.5
+    },
+    {
+      "key": "hospitals",
+      "name": "Eurostat GISCO healthcare services 2023 (hospitals reported by Greece, reference date 31/12/2023)",
+      "url": "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv",
+      "sha256": "37edfccff7f15a64e5369b3dde0a83148f1026cf47e1604cfa302467d1130f39",
+      "bytes": 206895,
+      "retrieved_at": "2026-12-05T12:28:09+00:00",
+      "seconds": 1.0
+    },
+    {
+      "key": "schools",
+      "name": "Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education)",
+      "url": "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv",
+      "sha256": "48659dd445375248045c3984267721290af95208aad0ed8fabefb437d376e0dc",
+      "bytes": 2102099,
+      "retrieved_at": "2026-12-05T12:28:11+00:00",
+      "seconds": 1.6
+    },
+    {
+      "key": "thrive_wildfire",
+      "name": "THRIVE results (uomoathens/thrive), Phase 3 wildfires",
+      "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx",
+      "sha256": "62c1eb74e53a10e0d4faedfb510764f5dc6d97edc467708db65e52fcd80639ed",
+      "bytes": 245266,
+      "retrieved_at": "2026-12-05T12:28:11+00:00",
+      "seconds": 0.2
+    },
+    {
+      "key": "thrive_flood",
+      "name": "THRIVE results (uomoathens/thrive), Phase 1 Storm Daniel cells",
+      "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg",
+      "sha256": "344b7719c8e7e13933a02aa0ab12d748b3d1fd125e6a1f3035f1bf1f2d1167ab",
+      "bytes": 3653632,
+      "retrieved_at": "2026-12-05T12:28:11+00:00",
+      "seconds": 0.2
+    }
+  ],
+  "grid": {
+    "zip_members": [
+      "Eurostat_Census-GRID_2021_V3/",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_country.csv.zip",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_LAND_SURFACE_V3.tiff",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3.csv",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3.gpkg",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3.parquet",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3.tiff",
+      "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3_SDMX_Metadata.zip",
+      "Eurostat_Census-GRID_2021_V3/read.me"
+    ],
+    "member": "Eurostat_Census-GRID_2021_V3/ESTAT_Census_2021_V3.gpkg",
+    "layer": "ESTAT_Census_2021_V3",
+    "columns": [
+      "GRD_ID",
+      "T",
+      "M",
+      "F",
+      "Y_LT15",
+      "Y_1564",
+      "Y_GE65",
+      "EMP",
+      "NAT",
+      "EU_OTH",
+      "OTH",
+      "SAME",
+      "CHG_IN",
+      "CHG_OUT",
+      "LAND_SURFACE",
+      "POPULATED",
+      "CNTR_ID"
+    ]
+  },
+  "grid_columns": [
+    "CHG_IN",
+    "CHG_OUT",
+    "CNTR_ID",
+    "EMP",
+    "EU_OTH",
+    "F",
+    "GRD_ID",
+    "LAND_SURFACE",
+    "M",
+    "NAT",
+    "OTH",
+    "POPULATED",
+    "SAME",
+    "T",
+    "Y_1564",
+    "Y_GE65",
+    "Y_LT15",
+    "geometry"
+  ]
+}

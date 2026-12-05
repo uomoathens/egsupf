@@ -1,0 +1,104 @@
+{
+  "egsupf_version": "0.1.0",
+  "generated_at": "2026-12-05T12:28:12+00:00",
+  "grid_label": "version 3 (30 May 2026)",
+  "grid_layer": "ESTAT_Census_2021_V3",
+  "grid_columns_used": {
+    "population": "T",
+    "over65": "Y_GE65",
+    "under15": "Y_LT15",
+    "age15to64": "Y_1564",
+    "employed": "EMP"
+  },
+  "cells": 31049,
+  "cells_with_suppressed_ages": 0,
+  "population_in_cells_with_suppressed_ages": 0.0,
+  "foreign_cells_dropped": 3964,
+  "unplaced_cells_dropped": 36,
+  "units": 6137,
+  "units_without_cells": 50,
+  "landmasses": 533,
+  "cells_without_landmass": 0,
+  "hospitals_all": 272,
+  "hospitals_used": 117,
+  "hospitals_without_coordinates": 0,
+  "hospital_filter": "public_private in ['PUBLIC'], facility_type in ['ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ']",
+  "hospital_types": {
+    "ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ": 178,
+    "ΝΕΥΡΟΨΥΧΙΑΤΡΙΚΑ": 43,
+    "ΠΑΘΟΛΟΓΙΚΑ": 13,
+    "ΜΑΙΕΥΤΙΚΑ - ΓΥΝΑΙΚΟΛΟΓΙΚΑ": 13,
+    "ΜΙΚΤΑ": 11,
+    "ΠΑΙΔΙΑΤΡΙΚΑ": 4,
+    "ΑΝΤΙΚΑΡΚΙΝΙΚΑ": 3,
+    "ΟΦΘΑΛΜΟΛΟΓΙΚΑ": 3,
+    "ΑΦΡΟΔΙΣΙΩΝ - ΔΕΡΜΑΤΙΚΑ": 1,
+    "ΚΕΝΤΡΑ ΑΠΟΚΑΤΑΣΤΑΣΗΣ": 1,
+    "ΩΤΟΡΙΝΟΛΑΡΥΓΓΟΛΟΓΙΚΑ": 1,
+    "ΧΕΙΡΟΥΡΓΙΚΑ": 1
+  },
+  "hospital_reference_dates": [
+    "23/05/2025"
+  ],
+  "schools_all": 12179,
+  "schools_used": 4361,
+  "schools_without_coordinates": 5182,
+  "schools_without_level": 2021,
+  "school_level": "1",
+  "school_reference_dates": [
+    "08/11/2023"
+  ],
+  "schools_sharing_coordinates_share": 0.29025371541177436,
+  "wildfire_years": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "flood_cells": 2530,
+  "thresholds_km": [
+    20,
+    30,
+    45
+  ],
+  "catchment_km": 15,
+  "top_share": 0.1,
+  "vulnerable_total": 3791774.0,
+  "underserved": {
+    "20": 572680.0,
+    "30": 254688.0,
+    "45": 92710.0
+  },
+  "underserved_share": {
+    "20": 0.15103220814320684,
+    "30": 0.06716856015152801,
+    "45": 0.024450296879508115
+  },
+  "no_hospital_on_landmass": 197180.0,
+  "robust_priority_units": 57,
+  "checks_passed": true,
+  "preflight": [
+    {
+      "check": "census grid, version 3 (30 May 2026)",
+      "ok": true,
+      "error": null
+    },
+    {
+      "check": "THRIVE wildfire results",
+      "ok": true,
+      "error": null
+    },
+    {
+      "check": "THRIVE flood results",
+      "ok": true,
+      "error": null
+    }
+  ]
+}
