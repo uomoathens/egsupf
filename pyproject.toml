@@ -7,6 +7,7 @@ name = "egsupf"
 version = "0.1.0"
 description = "EGSUPF: Equity-Aware Graph Spatio-Demographic Urban Planning Framework. Companion software to the book City of the Future (Springer) and companion of THRIVE."
 readme = "README.md"
+license = "LicenseRef-All-Rights-Reserved"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Dimitrios Sargiotis" }]

@@ -41,7 +41,7 @@ The grid is summed over Greece and compared with the official census totals of E
 
 ## How it runs
 
-The data step runs on GitHub, so nothing has to be installed. The workflow `data` downloads the sources, builds the table and commits the results to `results/data`. To run it by hand:
+The data step runs on GitHub. The workflow `data` downloads the sources, builds the table and commits the results to `results/data`, where anyone can read them. For the author, the same step runs by hand with:
 
 ```
 pip install -e ".[dev]"
@@ -61,4 +61,4 @@ Distances are straight lines, so they understate the road, above all in the moun
 
 ## Licence
 
-EGSUPF is free to use for research, teaching and any other noncommercial purpose under the PolyForm Noncommercial License 1.0.0. Any commercial use needs a separate written licence from Dimitrios Sargiotis. See `LICENSE`.
+Copyright (c) 2026 Dimitrios Sargiotis. All rights reserved. The code is public so that it can be read and checked, not used. No part of it may be used, run, copied, modified or redistributed, for any purpose, without the written permission of Dimitrios Sargiotis. See `LICENSE`.
