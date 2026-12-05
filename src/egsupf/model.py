@@ -256,6 +256,8 @@ def report(summary: dict, sites: pd.DataFrame, validation: pd.DataFrame) -> str:
         "",
         f"## The {len(sites)} places where a new service would reach the most older people and children",
         "",
+        ("These are the units of the plan (`results/plan`), chosen with road times; the network explains each of them." if summary.get("sites_from_plan") else ""),
+        "",
         f"The network learns a share; the number of people it applies to is counted. Places are therefore chosen by the counted number of residents aged 65+ or under 15 within {summary['catchment_km']:.0f} km who live beyond {summary['target_label']}, one at a time, and every cell within {summary['catchment_km']:.0f} km of a chosen place on the same land is then set aside, so that no two places serve the same people. For each place the network gives its share and the features that raise it most. Choosing places by the predicted share times the counted residents would reach {_pct(summary['network_choice_reach_ratio'])} as many people, because in large towns a small error in a share applies to many residents; this is why the count decides. This is an extension of the framework of the book, whose allocation Alloc_i is still computed and reported for every cell and municipality.",
         "",
         "| Rank | Community | Municipality | Aged 65+ or under 15 beyond reach | Share counted | Share predicted | Features that raise it most |",
@@ -337,7 +339,12 @@ def run(results: Path, out_dir: Path, epochs: int = 400, hidden: int = 16, lam: 
     gap = float(np.abs(base + phi.sum(axis=1) - pred).max())
     print(f"Shapley efficiency gap: {gap:.2e}", flush=True)
 
-    chosen = select_sites(cells["x"].to_numpy(), cells["y"].to_numpy(), land, need, catchment_km * 1000.0, sites)
+    plan_path = results.parent / "plan" / "summary.json"
+    from_plan = plan_path.exists()
+    if from_plan:
+        chosen = [int(u["cell"]) for u in json.loads(plan_path.read_text(encoding="utf-8")).get("units", [])]
+    else:
+        chosen = select_sites(cells["x"].to_numpy(), cells["y"].to_numpy(), land, need, catchment_km * 1000.0, sites)
     by_network = select_sites(cells["x"].to_numpy(), cells["y"].to_numpy(), land, np.clip(pred, 0, 1) * exposure, catchment_km * 1000.0, sites)
     reach_ratio = float(need[by_network].sum() / need[chosen].sum()) if need[chosen].sum() > 0 else float("nan")
     labels = [f[1] for f in FEATURES]
@@ -398,6 +405,7 @@ def run(results: Path, out_dir: Path, epochs: int = 400, hidden: int = 16, lam: 
         "regions": int(len(validation)),
         "r2_network_fit": weighted_r2(y, pred, w),
         "network_choice_reach_ratio": reach_ratio,
+        "sites_from_plan": from_plan,
         "shapley_base": float(base[0]),
         "shapley_efficiency_gap": gap,
         "mean_abs_shapley": mean_abs,

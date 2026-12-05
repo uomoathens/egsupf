@@ -401,3 +401,24 @@ def test_model_and_page(routed, tmp_path):
     assert len(data["model"]["sites"][0]["phi"]) == 8
     html = render(data)
     assert "siteSel" in html
+
+
+def test_plan_reaches_people(routed, tmp_path):
+    from egsupf.plan import run as run_plan
+
+    summary, out = routed
+    ps = run_plan(out, tmp_path / "plan", {"minutes": 10, "units": 3, "min_population": 5, "radius_km": 40, "proxy_km": 10, "candidates": 50}, service="http://osrm.test", get=fake_osrm)
+    assert ps["demand_people"] > 0
+    assert 1 <= len(ps["units"]) <= 3
+    gains = [u["people"] for u in ps["units"]]
+    assert gains == sorted(gains, reverse=True)
+    assert ps["reached_people"] == pytest.approx(sum(gains))
+    assert ps["reached_share"] <= 1.0
+    import geopandas as gpd2
+    cells = gpd2.read_file(out / "cells.gpkg")
+    d = cells["drive_min_hospital"].fillna(np.inf)
+    far = ((d > 10) | cells["dist_hospital_km"].isna()) & (cells["vulnerable"] > 0)
+    assert ps["demand_people"] == pytest.approx(cells.loc[far, "vulnerable"].sum())
+    assert (tmp_path / "plan" / "egsupf-plan.xlsx").exists()
+    rep = (tmp_path / "plan" / "report.md").read_text(encoding="utf-8")
+    assert chr(8211) not in rep and chr(8212) not in rep

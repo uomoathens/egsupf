@@ -38,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--results", default="results/data")
     m.add_argument("--out", default="results/model")
     m.add_argument("--epochs", type=int, default=400)
+    pl = sub.add_parser("plan", help="choose where new health units would bring the most older people and children within reach, with road times")
+    pl.add_argument("--config", default="config/greece.toml")
+    pl.add_argument("--results", default="results/data")
+    pl.add_argument("--out", default="results/plan")
     s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
     s.add_argument("--results", default="results/data")
     s.add_argument("--out", default="docs/index.html")
@@ -57,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
         from egsupf.model import run as run_model
 
         run_model(Path(args.results), Path(args.out), epochs=args.epochs)
+        return 0
+    if args.command == "plan":
+        from egsupf.data import load_config
+        from egsupf.plan import run as run_plan
+
+        run_plan(Path(args.results), Path(args.out), load_config(Path(args.config)).get("plan", {}))
         return 0
     if args.command == "site":
         from egsupf.site import write

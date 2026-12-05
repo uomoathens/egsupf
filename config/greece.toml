@@ -40,6 +40,15 @@ name = "Eurostat GISCO education services 2023 (schools reported by the Greek Mi
 url = "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv"
 level = "1"
 
+[plan]
+minutes = 45
+units = 20
+min_population = 20
+radius_km = 75
+proxy_km = 30
+candidates = 1500
+block_km = 5
+
 [roads]
 name = "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM"
 url = "https://download.geofabrik.de/europe/greece-latest.osm.pbf"

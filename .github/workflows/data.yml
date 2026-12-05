@@ -9,6 +9,7 @@ on:
       - src/egsupf/data.py
       - src/egsupf/access.py
       - src/egsupf/roads.py
+      - src/egsupf/plan.py
       - .github/workflows/data.yml
 
 permissions:
@@ -64,20 +65,34 @@ jobs:
           set -e
           cat results/data/last-run.log
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Plan new health units
+        id: plan
+        if: steps.step.outputs.code == '0' && env.EGSUPF_OSRM != ''
+        run: |
+          mkdir -p results/plan
+          set +e
+          egsupf plan --config config/greece.toml --results results/data --out results/plan > results/plan/last-run.log 2>&1
+          code=$?
+          set -e
+          cat results/plan/last-run.log
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: Commit results and the run log
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           rm -rf "$RUNNER_TEMP/out"
-          cp -r results/data "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp -r results/data "$RUNNER_TEMP/out/data"
+          if [ -d results/plan ]; then cp -r results/plan "$RUNNER_TEMP/out/plan"; fi
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin main
             git reset --hard origin/main
             rm -rf results/data
             mkdir -p results
-            cp -r "$RUNNER_TEMP/out" results/data
-            git add -A results/data
+            cp -r "$RUNNER_TEMP/out/data" results/data
+            if [ -d "$RUNNER_TEMP/out/plan" ]; then rm -rf results/plan; cp -r "$RUNNER_TEMP/out/plan" results/plan; fi
+            git add -A results
             if git diff --cached --quiet; then
               echo "No change in results"
               exit 0
@@ -90,6 +105,6 @@ jobs:
           done
           echo "Could not push the results after 5 attempts"
           exit 1
-      - name: Fail if the data step failed
-        if: steps.step.outputs.code != '0'
+      - name: Fail if the data step or the plan failed
+        if: steps.step.outputs.code != '0' || (steps.plan.outcome == 'success' && steps.plan.outputs.code != '0')
         run: exit 1

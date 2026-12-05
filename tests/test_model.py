@@ -88,3 +88,13 @@ def test_softmax_and_sites():
     g = np.array([1, 1, 1, 1, 2])
     score = np.array([5.0, 4.0, 3.0, 6.0, 1.0])
     assert select_sites(x, y, g, score, 15000.0, 10) == [3, 0, 4]
+
+
+def test_greedy_coverage():
+    from egsupf.plan import greedy
+
+    covers = [np.array([0, 1, 2]), np.array([2, 3]), np.array([3, 4, 5]), np.array([], dtype=int)]
+    w = np.array([1, 1, 1, 5, 1, 1], dtype=float)
+    plan = greedy(covers, w, 5)
+    assert [p["candidate"] for p in plan] == [2, 0]
+    assert [p["gain"] for p in plan] == [7.0, 3.0]

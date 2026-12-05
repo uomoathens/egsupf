@@ -58,13 +58,19 @@ After every run of the data step, the workflow `site` rebuilds the interactive p
 
 `egsupf model` trains, checks and explains the network on the results of the data step. `egsupf info` lists the seven layers of the framework and which of them this release covers, and `egsupf cite` prints the citation of the book.
 
+## The plan: where new health units would help most
+
+Counting people beyond reach is only the start. Version 0.4.0 answers the question a health authority actually faces: if it could open a number of new units able to give first care (a health centre with emergency cover, an extended rural surgery or a mobile unit), where should they go so that as many older people and children as possible are brought within 45 minutes?
+
+Inside the data step, with the same road network, the workflow tests about 1,500 candidate places spread over the whole country. For each one the routing service computes the time by road to every square beyond reach within 75 km on the same land. Units are then added one at a time, each where it brings the most people not yet covered, a method guaranteed to reach at least 63 % of the best possible total. The results are in `results/plan`, and the interactive page lets the reader choose how many units to open and see, on the map and in a table, who would be brought within reach and who would still be left out, island by island.
+
 ## What the network of the book adds
 
 Version 0.3.0 adds the network of the framework. Every inhabited square kilometre is a node of a graph, joined to the cells around it on the same land, and two graph layers pass information between neighbours, as in the book. For each place the network learns the share of older people and children within 15 km who live beyond 45 minutes of a hospital, from eight features: residents, the shares aged 65+ and under 15, the employment rate, the minutes to a hospital, whether a sea crossing is needed, the burnt share of the regional unit ([THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c)) and the share under water in Storm Daniel ([THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b)). The loss gives more weight to places with more older people and children, an L2 penalty keeps the weights small, and the priority of each place is a softmax of the network's output.
 
 The network is checked on regions it has not seen: it is trained again with each of the 13 regions of Greece held out in turn, and compared on the held-out region with a linear model on the same features without the graph. Every prediction is then split exactly into the part each feature adds, with Shapley values against a typical Greek place.
 
-The network learns a share; the number of people the share applies to is counted. The 20 places where a new service would reach the most older people and children are therefore chosen by the counted number, and the network explains each of them. The workflow `model` runs after every data step and writes `results/model`.
+The network learns a share; the number of people the share applies to is counted. The units of the plan are therefore chosen with road times and counted people, and the network explains each of them: its Shapley values show why so many people are beyond reach there. The workflow `model` runs after every data step and writes `results/model`.
 
 ## Limits
 
