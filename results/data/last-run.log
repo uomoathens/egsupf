@@ -8,7 +8,8 @@ downloaded hospitals: 206,895 bytes from https://gisco-services.ec.europa.eu/pub
 downloaded schools: 2,102,099 bytes from https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv
 hospitals used 117 of 272; schools with coordinates 12179, without 5182
 road times: 29539 cells routed, 1510 without a route
-health centres: 167 found on the map, 0 used in 0 of 13 regions
+health centres: 1 of the official list fall outside the regions it covers and are left out: ['Κέντρο Υγείας Καρυών Αγίου Όρους (nan)']
+health centres: 293 in all (267 from the official lists), 267 used in 11 of 13 regions
 downloaded thrive_wildfire: 245,266 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx
 downloaded thrive_flood: 3,653,632 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg
 admin: download refused, using the official copy in the repository /home/runner/work/egsupf/egsupf/data/reference/MON_PLI_DHM_OIKISN_2021.xlsx

@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.10.2",
-  "generated_at": "2026-12-07T12:31:35+00:00",
+  "egsupf_version": "0.11.0",
+  "generated_at": "2026-12-07T14:07:23+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -62,7 +62,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261206.osm.pbf",
-    "retrieved_at": "2026-12-07T12:23:48+00:00",
+    "retrieved_at": "2026-12-07T13:58:34+00:00",
     "cells_routed": 29539,
     "cells_without_route": 1510,
     "median_snap_m": 91.19047539
@@ -125,9 +125,21 @@
   "primary": {
     "used": true,
     "minutes": 30,
-    "centres_found": 167,
-    "centres_used": 0,
-    "regions_accepted": [],
+    "centres_found": 293,
+    "centres_used": 267,
+    "regions_accepted": [
+      "EL30",
+      "EL41",
+      "EL42",
+      "EL43",
+      "EL51",
+      "EL52",
+      "EL53",
+      "EL54",
+      "EL62",
+      "EL63",
+      "EL65"
+    ],
     "regions_checked": 13,
     "check": [
       {
@@ -135,80 +147,80 @@
         "region": "Attiki",
         "region_el": "Αττική",
         "elstat_2024": 57,
-        "found_on_map": 30,
-        "difference": -27,
+        "found_on_map": 57,
+        "difference": 0,
         "allowed": 9,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL41",
         "region": "Voreio Aigaio",
         "region_el": "Βόρειο Αιγαίο",
         "elstat_2024": 10,
-        "found_on_map": 6,
-        "difference": -4,
+        "found_on_map": 11,
+        "difference": 1,
         "allowed": 2,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL42",
         "region": "Notio Aigaio",
         "region_el": "Νότιο Αιγαίο",
         "elstat_2024": 14,
-        "found_on_map": 10,
-        "difference": -4,
+        "found_on_map": 14,
+        "difference": 0,
         "allowed": 2,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL43",
         "region": "Kriti",
         "region_el": "Κρήτη",
         "elstat_2024": 19,
-        "found_on_map": 6,
-        "difference": -13,
+        "found_on_map": 19,
+        "difference": 0,
         "allowed": 3,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL51",
         "region": "Anatoliki Makedonia, Thraki",
         "region_el": "Ανατολική Μακεδονία και Θράκη",
         "elstat_2024": 20,
-        "found_on_map": 8,
-        "difference": -12,
+        "found_on_map": 20,
+        "difference": 0,
         "allowed": 3,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL52",
         "region": "Kentriki Makedonia",
         "region_el": "Κεντρική Μακεδονία",
         "elstat_2024": 46,
-        "found_on_map": 23,
-        "difference": -23,
+        "found_on_map": 44,
+        "difference": -2,
         "allowed": 7,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL53",
         "region": "Dytiki Makedonia",
         "region_el": "Δυτική Μακεδονία",
         "elstat_2024": 11,
-        "found_on_map": 6,
-        "difference": -5,
+        "found_on_map": 11,
+        "difference": 0,
         "allowed": 2,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL54",
         "region": "Ipeiros",
         "region_el": "Ήπειρος",
         "elstat_2024": 20,
-        "found_on_map": 14,
-        "difference": -6,
+        "found_on_map": 20,
+        "difference": 0,
         "allowed": 3,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL61",
@@ -225,20 +237,20 @@
         "region": "Ionia Nisia",
         "region_el": "Ιόνια Νησιά",
         "elstat_2024": 12,
-        "found_on_map": 4,
-        "difference": -8,
+        "found_on_map": 12,
+        "difference": 0,
         "allowed": 2,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL63",
         "region": "Dytiki Ellada",
         "region_el": "Δυτική Ελλάδα",
         "elstat_2024": 29,
-        "found_on_map": 17,
-        "difference": -12,
+        "found_on_map": 29,
+        "difference": 0,
         "allowed": 4,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL64",
@@ -255,16 +267,41 @@
         "region": "Peloponnisos",
         "region_el": "Πελοπόννησος",
         "elstat_2024": 30,
-        "found_on_map": 17,
-        "difference": -13,
+        "found_on_map": 30,
+        "difference": 0,
         "allowed": 4,
-        "accepted": false
+        "accepted": true
       }
     ],
-    "vulnerable_checked": 0.0,
-    "underserved": 0.0,
-    "source": "Health centres (Κέντρα Υγείας) as mapped in OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0, kept only in regions where their number agrees with ELSTAT",
-    "elstat_source": "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5"
+    "vulnerable_checked": 3329748.0,
+    "underserved": 82436.0,
+    "source": "Health centres (Κέντρα Υγείας) from the official lists of the Health Regions (ΥΠΕ) of the Ministry of Health, placed with OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0; where no official list could be read, health centres as mapped in OpenStreetMap; used only in regions where their number agrees with ELSTAT",
+    "elstat_source": "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5",
+    "official_source": "Official lists of health centres of the Health Regions (1η, 2η, 3η, 4η, 6η and 7η ΥΠΕ), retrieved 7 December 2026",
+    "official_regions": [
+      "EL30",
+      "EL41",
+      "EL42",
+      "EL43",
+      "EL51",
+      "EL52",
+      "EL53",
+      "EL54",
+      "EL62",
+      "EL63",
+      "EL65"
+    ],
+    "official_left_out": [
+      "Κέντρο Υγείας Καρυών Αγίου Όρους (nan)"
+    ],
+    "centres_official": 267,
+    "centres_openstreetmap": 26,
+    "placed_by": {
+      "openstreetmap": 119,
+      "health region map": 91,
+      "town": 59,
+      "address": 24
+    }
   },
   "preflight": [
     {

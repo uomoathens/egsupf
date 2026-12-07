@@ -1,6 +1,6 @@
 {
- "egsupf_version": "0.10.2",
- "generated_at": "2026-12-07T12:37:29+00:00",
+ "egsupf_version": "0.11.0",
+ "generated_at": "2026-12-07T14:12:40+00:00",
  "minutes": 45.0,
  "min_population": 20.0,
  "radius_km": 75.0,
