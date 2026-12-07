@@ -379,6 +379,70 @@ def weighted_cells(cells, pieces: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def offshore_snaps(cells, where, parts, crs: int, snap=None, beyond_m: float = 1000.0) -> np.ndarray:
+    import geopandas as gpd
+
+    where = np.asarray(where, dtype=float).reshape(-1, 2)
+    known = np.isfinite(where).all(axis=1) & (cells["landmass_id"].to_numpy() >= 0)
+    if snap is not None:
+        known &= np.nan_to_num(np.asarray(snap, dtype=float), nan=0.0) > beyond_m
+    out = np.zeros(len(cells), dtype=bool)
+    if not known.any():
+        return out
+    idx = np.flatnonzero(known)
+    g = gpd.GeoSeries(gpd.points_from_xy(where[idx, 0], where[idx, 1]), crs=4326).to_crs(crs)
+    pts = gpd.GeoDataFrame({"i": idx}, geometry=g.to_numpy(), crs=crs)
+    land = _attach(pts, parts, ["landmass_id"], 3000)["landmass_id"].to_numpy()
+    own = cells["landmass_id"].to_numpy()[idx]
+    out[idx] = pd.notna(land) & (land != own)
+    return out
+
+
+def road_joined_land(cells, minutes, share: float = 0.5) -> list:
+    m = np.asarray(minutes, dtype=float)
+    no_hosp = ~np.isfinite(cells["dist_hospital_km"].astype(float).to_numpy())
+    f = pd.DataFrame({"land": cells["landmass_id"].to_numpy(), "routed": np.isfinite(m), "cut": no_hosp})
+    f = f[(f["land"] >= 0) & f["cut"]]
+    if f.empty:
+        return []
+    r = f.groupby("land")["routed"].mean()
+    return sorted(int(k) for k, v in r.items() if v >= share)
+
+
+def land_of(lonlat, parts, crs: int) -> np.ndarray:
+    import geopandas as gpd
+
+    ll = np.asarray(lonlat, dtype=float).reshape(-1, 2)
+    if not len(ll):
+        return np.array([], dtype=float)
+    g = gpd.GeoSeries(gpd.points_from_xy(ll[:, 0], ll[:, 1]), crs=4326).to_crs(crs)
+    pts = gpd.GeoDataFrame({"i": np.arange(len(ll))}, geometry=g.to_numpy(), crs=crs)
+    return _attach(pts, parts, ["landmass_id"], 3000)["landmass_id"].to_numpy(dtype=float)
+
+
+def same_land_minutes(cells, mask, dest_lonlat, dest_land, crs: int, kmh: float = 30.0):
+    import geopandas as gpd
+
+    out = np.full(len(cells), np.inf)
+    best = np.full(len(cells), -1, dtype=np.int64)
+    dl = np.asarray(dest_lonlat, dtype=float).reshape(-1, 2)
+    if not mask.any() or not len(dl):
+        return out, best
+    g = gpd.GeoSeries(gpd.points_from_xy(dl[:, 0], dl[:, 1]), crs=4326).to_crs(crs)
+    dx, dy = g.x.to_numpy(), g.y.to_numpy()
+    land = cells["landmass_id"].to_numpy()
+    x, y = cells["x"].to_numpy(), cells["y"].to_numpy()
+    for i in np.flatnonzero(mask):
+        on = np.flatnonzero(dest_land == land[i])
+        if not len(on):
+            continue
+        d = np.hypot(dx[on] - x[i], dy[on] - y[i])
+        j = int(np.argmin(d))
+        out[i] = d[j] / 1000.0 / kmh * 60.0
+        best[i] = on[j]
+    return out, best
+
+
 def dimos_of_communities(cells) -> dict:
     w = cells["population"] if "population" in cells.columns else pd.Series(1.0, index=cells.index)
     f = pd.DataFrame({"lau_id": cells["lau_id"].astype(str).to_numpy(), "dimos_code": dimos_of_cells(cells).to_numpy(), "w": w.fillna(0).to_numpy()})
@@ -664,9 +728,18 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             ok, err = available(osrm, hosp_ll[0] if len(hosp_ll) else (23.7275, 37.9838), http)
             if ok:
                 try:
-                    minutes, snap = drive_minutes(cell_ll, hosp_ll, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"))
+                    minutes, snap, where = drive_minutes(cell_ll, hosp_ll, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), where=True)
+                    offshore = offshore_snaps(cells, where, parts, crs, snap, float(cfg["roads"].get("offshore_snap_m", 1000)))
+                    est, _ = same_land_minutes(cells, offshore, hosp_ll, land_of(hosp_ll, parts, crs), crs)
+                    minutes = np.where(offshore, est, minutes)
+                    print(f"road times: {int(offshore.sum())} squares whose nearest road lies on another piece of land are timed on their own island at 30 km/h in a straight line, or left without a road route if their island has no unit ({int(cells.loc[offshore, 'population'].sum())} residents)", flush=True)
                     cells["drive_min_hospital"] = minutes
                     cells["road_snap_m"] = snap
+                    joined = road_joined_land(cells, minutes)
+                    if joined:
+                        fix = cells["landmass_id"].isin(joined).to_numpy()
+                        cells.loc[fix, "dist_hospital_km"] = cells.loc[fix, "dist_hospital_line_km"]
+                        print(f"pieces of land joined to a hospital by road although apart on the map: {len(joined)} ({int(fix.sum())} squares)", flush=True)
                     mins = [int(m) for m in cfg["roads"]["thresholds_min"]]
                     families = {"minutes": [f"{m}min" for m in mins], **families}
                     meta = {}
@@ -727,6 +800,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             use = cen[cen["accepted"]]
             dest = np.vstack([hosp_ll, use[["lon", "lat"]].to_numpy()]) if len(use) else hosp_ll
             mp, nearest, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), nearest=True)
+            est, near_est = same_land_minutes(cells, offshore, dest, land_of(dest, parts, crs), crs)
+            mp = np.where(offshore, est, mp)
+            nearest = np.where(offshore, near_est, nearest)
             hname = hosp["hospital_name"].astype(str).tolist() if "hospital_name" in hosp.columns else [""] * len(hosp_ll)
             dnames = np.array(hname + use["name"].astype(str).tolist(), dtype=object)
             dkind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(use), dtype=object)
@@ -797,6 +873,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 cnames = np.array(hname + cen_use["name"].astype(str).tolist() + placed.loc[got, "name"].astype(str).tolist(), dtype=object)
                 ckind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(cen_use) + ["multi-purpose regional surgery" if k == "Π.Π.Ι." else "regional surgery" for k in placed.loc[got, "kind"]], dtype=object)
                 mc_, nc_, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), nearest=True)
+                est, near_est = same_land_minutes(cells, offshore, dest, land_of(dest, parts, crs), crs)
+                mc_ = np.where(offshore, est, mc_)
+                nc_ = np.where(offshore, near_est, nc_)
                 ct = int(sc.get("minutes", 20))
                 cells["drive_min_care"] = mc_
                 okn = nc_ >= 0

@@ -1,0 +1,38 @@
+{
+  "upload_type": "software",
+  "title": "EGSUPF: Equity-Aware Graph Spatio-Demographic Urban Planning Framework",
+  "version": "0.16.6",
+  "creators": [
+    {
+      "name": "Sargiotis, Dimitrios",
+      "affiliation": "National Technical University of Athens",
+      "orcid": "0009-0006-3644-4561"
+    }
+  ],
+  "description": "<p>EGSUPF measures, for every 1 km census square of Greece, how far residents live from hospitals, Health Centres and regional surgeries of the National Health System, using official data only (ELSTAT 2021 census grid and boundaries, Ministry of Health lists, OpenStreetMap roads). It ranks Regions and Municipalities, proposes where new units would help most, and tests disaster scenarios. It develops the framework of the book City of the Future: Data-Driven Urban Design and AI Innovation by Dimitrios Sargiotis (Springer).</p><p>Copyright (c) 2026 Dimitrios Sargiotis. All rights reserved. The code is published for viewing and citation only; no licence to use, copy, modify or distribute it is granted.</p>",
+  "access_right": "open",
+  "license": "other-closed",
+  "keywords": [
+    "urban planning",
+    "spatial equity",
+    "access to services",
+    "health care accessibility",
+    "graph neural networks",
+    "census grid",
+    "Greece"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.24791525",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/uomoathens/egsupf",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ],
+  "notes": "All rights reserved. Permission requests: https://users.ntua.gr/dims/"
+}

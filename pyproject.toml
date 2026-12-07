@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "egsupf"
-version = "0.16.5"
+version = "0.16.6"
 description = "EGSUPF: Equity-Aware Graph Spatio-Demographic Urban Planning Framework. Companion software to the book City of the Future (Springer) and companion of THRIVE."
 readme = "README.md"
 license = "LicenseRef-All-Rights-Reserved"

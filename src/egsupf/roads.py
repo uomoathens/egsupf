@@ -38,14 +38,15 @@ def available(service: str, probe, get=http_json) -> tuple[bool, str | None]:
         return False, str(exc)
 
 
-def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json, exclude: str | None = None, nearest: bool = False):
+def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json, exclude: str | None = None, nearest: bool = False, where: bool = False):
     origins = np.asarray(origins, dtype=float).reshape(-1, 2)
     destinations = np.asarray(destinations, dtype=float).reshape(-1, 2)
     minutes = np.full(len(origins), np.inf)
     snapped = np.full(len(origins), np.nan)
     near = np.full(len(origins), -1, dtype=np.int64)
+    located = np.full((len(origins), 2), np.nan)
     if len(origins) == 0 or len(destinations) == 0:
-        return (minutes, near, snapped) if nearest else (minutes, snapped)
+        return _out(minutes, near, snapped, located, nearest, where)
     dest = _coords(destinations)
     m = len(destinations)
     base = service.rstrip("/")
@@ -66,4 +67,10 @@ def drive_minutes(origins, destinations, service: str, batch: int = 100, get=htt
         minutes[start:start + k] = d.min(axis=1) / 60.0
         near[start:start + k] = np.where(np.isfinite(d).any(axis=1), d.argmin(axis=1), -1)
         snapped[start:start + k] = [float(w.get("distance", np.nan)) for w in r.get("sources", [{}] * k)]
-    return (minutes, near, snapped) if nearest else (minutes, snapped)
+        located[start:start + k] = [w.get("location", [np.nan, np.nan]) for w in r.get("sources", [{}] * k)]
+    return _out(minutes, near, snapped, located, nearest, where)
+
+
+def _out(minutes, near, snapped, located, nearest, where):
+    head = (minutes, near, snapped) if nearest else (minutes, snapped)
+    return head + (located,) if where else head

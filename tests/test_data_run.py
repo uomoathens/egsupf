@@ -1266,3 +1266,33 @@ def test_surgery_known_only_by_its_settlement_needs_the_map():
     assert not r.loc[1, "placed"] and r.loc[1, "note"].startswith("its settlement is not found")
     other = home.assign(dimos_code="6106")
     assert not settle(refine(placed, places, cells=other)).loc[0, "placed"]
+
+
+def test_square_snapped_to_a_road_on_another_island_has_no_road_route():
+    from egsupf.data import offshore_snaps
+
+    parts = gpd.GeoDataFrame({"landmass_id": [0, 1]}, geometry=[box(0, 0, 10000, 10000), box(20000, 0, 30000, 10000)], crs=3035)
+    cells = pd.DataFrame({"landmass_id": [1, 1, 0, -1]})
+    pts = gpd.GeoSeries(gpd.points_from_xy([5000, 25000, 5000, 5000], [5000, 5000, 5000, 5000]), crs=3035).to_crs(4326)
+    where = np.column_stack([pts.x, pts.y])
+    where[2] = [np.nan, np.nan]
+    assert offshore_snaps(cells, where, parts, 3035).tolist() == [True, False, False, False]
+    assert offshore_snaps(cells, where, parts, 3035, snap=[400.0, 9000.0, 9000.0, 9000.0]).tolist() == [False, False, False, False]
+    assert offshore_snaps(cells, where, parts, 3035, snap=[7000.0, 9000.0, 9000.0, 9000.0]).tolist() == [True, False, False, False]
+
+
+def test_island_without_routable_roads_is_timed_only_to_units_on_the_same_island():
+    from egsupf.data import same_land_minutes
+
+    cells = pd.DataFrame({"x": [5000.0, 25000.0], "y": [5000.0, 5000.0], "landmass_id": [0, 1]})
+    d = gpd.GeoSeries(gpd.points_from_xy([8000.0, 60000.0], [5000.0, 5000.0]), crs=3035).to_crs(4326)
+    m, j = same_land_minutes(cells, np.array([True, True]), np.column_stack([d.x, d.y]), np.array([0.0, 2.0]), 3035)
+    assert m[0] == pytest.approx(6.0, abs=0.01) and j[0] == 0
+    assert np.isinf(m[1]) and j[1] == -1
+
+
+def test_land_reached_by_road_counts_its_straight_line_distance():
+    from egsupf.data import road_joined_land
+
+    cells = pd.DataFrame({"landmass_id": [0, 0, 1, 1, 2], "dist_hospital_km": [5.0, 6.0, np.nan, np.nan, np.nan]})
+    assert road_joined_land(cells, [10.0, 12.0, 40.0, 45.0, np.inf]) == [1]
