@@ -11,7 +11,7 @@ hospitals used 117 of 272; schools with coordinates 12179, without 5182
 road times: 29539 cells routed, 1510 without a route
 health centres: 1 of the official list fall outside the regions it covers and are left out: ['Κέντρο Υγείας Καρυών Αγίου Όρους (nan)']
 health centres: 313 in all (312 from the official lists), 312 used in 13 of 13 regions
-regional surgeries: 1292 of 1432 placed (90.2 %), needed 85 %
+regional surgeries: 1292 of 1432 placed (90.2 %), needed 85 %; multi-purpose 44 of 45
 downloaded thrive_wildfire: 245,266 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx
 downloaded thrive_flood: 3,653,632 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg
 admin: download refused, using the official copy in the repository /home/runner/work/egsupf/egsupf/data/reference/MON_PLI_DHM_OIKISN_2021.xlsx

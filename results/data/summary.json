@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.16.0",
-  "generated_at": "2026-12-07T16:51:08+00:00",
+  "egsupf_version": "0.16.1",
+  "generated_at": "2026-12-07T17:42:04+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -62,7 +62,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261206.osm.pbf",
-    "retrieved_at": "2026-12-07T16:35:35+00:00",
+    "retrieved_at": "2026-12-07T17:26:03+00:00",
     "cells_routed": 29539,
     "cells_without_route": 1510,
     "median_snap_m": 91.19047539
@@ -312,56 +312,80 @@
     "minutes": 20,
     "listed": 1432,
     "placed": 1292,
+    "multi_listed": 45,
+    "multi_placed": 44,
+    "multi_elstat": 103,
     "share_placed": 0.9022346368715084,
     "share_needed": 0.85,
     "health_centres": 312,
     "hospitals": 117,
     "coverage": [
       {
+        "kind": "Π.Ι.",
         "ype": 1,
         "listed": 6,
         "placed": 6,
         "share": 1.0
       },
       {
+        "kind": "Π.Ι.",
         "ype": 2,
         "listed": 120,
         "placed": 96,
         "share": 0.8
       },
       {
+        "kind": "Π.Ι.",
         "ype": 3,
         "listed": 172,
         "placed": 161,
         "share": 0.936046511627907
       },
       {
+        "kind": "Π.Ι.",
         "ype": 4,
         "listed": 219,
         "placed": 208,
         "share": 0.9497716894977168
       },
       {
+        "kind": "Π.Ι.",
         "ype": 5,
         "listed": 298,
         "placed": 272,
         "share": 0.912751677852349
       },
       {
+        "kind": "Π.Ι.",
         "ype": 6,
         "listed": 497,
         "placed": 437,
         "share": 0.8792756539235412
       },
       {
+        "kind": "Π.Ι.",
         "ype": 7,
         "listed": 120,
         "placed": 112,
         "share": 0.9333333333333333
+      },
+      {
+        "kind": "Π.Π.Ι.",
+        "ype": 2,
+        "listed": 42,
+        "placed": 41,
+        "share": 0.9761904761904762
+      },
+      {
+        "kind": "Π.Π.Ι.",
+        "ype": 5,
+        "listed": 3,
+        "placed": 3,
+        "share": 1.0
       }
     ],
-    "underserved": 42425.0,
-    "source": "Ministry of Health, public primary health care units: regional surgeries (Περιφερειακά Ιατρεία), list of 11 May 2022, matched to the settlements and communities of the 2021 census of ELSTAT",
+    "underserved": 27600.0,
+    "source": "Ministry of Health, public primary health care units: regional surgeries (Περιφερειακά Ιατρεία), list of 11 May 2022, with the multi-purpose regional surgeries (Πολυδύναμα Περιφερειακά Ιατρεία) of the official lists of the 2nd and 5th Health Regions, matched to the settlements and communities of the 2021 census of ELSTAT",
     "url": "https://www.moh.gov.gr/articles/health/dieythynsh-prwtobathmias-frontidas-ygeias/monades-p-f-y-dhmosioy-tomea-tmhma-a/10450-dhmosies-domes-prwtobathmias-frontidas-ygeias-perifereiaka-iatreia-p-i",
     "elstat_count": 1430,
     "elstat_source": "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025)"
