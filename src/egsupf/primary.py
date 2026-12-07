@@ -92,3 +92,63 @@ def check_regions(centres: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, set]:
             accepted.add(code)
         rows.append({"nuts2": code, "region": item["name"], "region_el": item["name_el"], "elstat_2024": official, "found_on_map": found, "difference": found - official, "allowed": allowed, "accepted": ok})
     return pd.DataFrame(rows), accepted
+
+
+OFFICIAL_COLUMNS = ["ype", "name", "address", "lon", "lat", "placed_by", "source_url", "retrieved"]
+
+
+def load_official(path: Path) -> pd.DataFrame:
+    df = pd.read_excel(path, sheet_name="centres")
+    missing = [c for c in OFFICIAL_COLUMNS if c not in df.columns]
+    if missing:
+        raise RuntimeError(f"the official list of health centres lacks the columns {missing}")
+    df = df[OFFICIAL_COLUMNS].copy()
+    df["lon"] = pd.to_numeric(df["lon"], errors="coerce")
+    df["lat"] = pd.to_numeric(df["lat"], errors="coerce")
+    bad = df[df["lon"].isna() | df["lat"].isna() | ~df["lon"].between(19.0, 30.0) | ~df["lat"].between(34.5, 42.0)]
+    if len(bad):
+        raise RuntimeError(f"{len(bad)} health centres of the official list have no valid place, first: {bad['name'].iloc[0]}")
+    return df.reset_index(drop=True)
+
+
+def refine(official: pd.DataFrame, osm: pd.DataFrame, crs: int = 3035, metres: float = 1000.0) -> pd.DataFrame:
+    import geopandas as gpd
+
+    out = official.copy()
+    out["osm"] = ""
+    if osm.empty or out.empty:
+        return out
+    p = gpd.GeoSeries(gpd.points_from_xy(out["lon"], out["lat"]), crs=4326).to_crs(crs)
+    q = gpd.GeoSeries(gpd.points_from_xy(osm["lon"], osm["lat"]), crs=4326).to_crs(crs)
+    px, py, qx, qy = p.x.to_numpy(), p.y.to_numpy(), q.x.to_numpy(), q.y.to_numpy()
+    fixed = np.array([out.at[i, "placed_by"] not in ("address", "town") for i in range(len(out))])
+    taken = set()
+    if fixed.any():
+        for j in range(len(qx)):
+            if (np.hypot(px[fixed] - qx[j], py[fixed] - qy[j]) <= 100.0).any():
+                taken.add(j)
+    pairs = []
+    for i in range(len(out)):
+        if out.at[i, "placed_by"] not in ("address", "town"):
+            continue
+        d = np.hypot(qx - px[i], qy - py[i])
+        for j in np.flatnonzero(d <= metres):
+            pairs.append((float(d[j]), i, int(j)))
+    used_i, used_j = set(), set(taken)
+    for d, i, j in sorted(pairs):
+        if i in used_i or j in used_j:
+            continue
+        used_i.add(i)
+        used_j.add(j)
+        out.at[i, "lon"] = float(osm.iloc[j]["lon"])
+        out.at[i, "lat"] = float(osm.iloc[j]["lat"])
+        out.at[i, "placed_by"] = "openstreetmap"
+        out.at[i, "osm"] = str(osm.iloc[j]["osm"])
+    return out
+
+
+def combine(official: pd.DataFrame, osm: pd.DataFrame, covered: set) -> pd.DataFrame:
+    a = official.assign(source="official list")[["name", "lon", "lat", "nuts2", "source", "placed_by", "address", "ype", "osm"]]
+    b = osm[~osm["nuts2"].isin(covered)].assign(source="openstreetmap", placed_by="openstreetmap", address="", ype="")
+    b = b[["name", "lon", "lat", "nuts2", "source", "placed_by", "address", "ype", "osm"]]
+    return pd.concat([a, b], ignore_index=True)

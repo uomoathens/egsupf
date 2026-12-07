@@ -13,6 +13,8 @@ on:
       - src/egsupf/roads.py
       - src/egsupf/plan.py
       - src/egsupf/disaster.py
+      - src/egsupf/primary.py
+      - data/reference/**
       - .github/workflows/data.yml
 
 permissions:

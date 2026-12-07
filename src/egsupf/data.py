@@ -61,6 +61,24 @@ class Sources:
         print(f"downloaded {key}: {path.stat().st_size:,} bytes from {url}", flush=True)
         return path
 
+    def local(self, key: str, name: str, path: Path, sha256: str, url: str, pages: list) -> Path:
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != sha256:
+            raise ValueError(f"{name} in the repository does not match its recorded SHA-256")
+        self.items.append({
+            "key": key,
+            "name": name,
+            "url": url,
+            "pages": list(pages),
+            "sha256": digest,
+            "bytes": len(data),
+            "retrieved_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "seconds": 0.0,
+            "copy_in_repository": path.as_posix(),
+        })
+        return path
+
     def get_or_copy(self, key: str, name: str, url: str, suffix: str, copy: Path | None, sha256: str | None) -> Path:
         try:
             return self.get(key, name, url, suffix)
@@ -602,16 +620,37 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         primary = {"used": False}
         centres_out = None
         pbf_env = os.environ.get("EGSUPF_OSM_PBF")
-        if road["used"] and cfg.get("primary") and pbf_env and Path(pbf_env).exists():
-            from egsupf.primary import check_regions, deduplicate, extract_centres
+        if road["used"] and cfg.get("primary"):
+            from egsupf.primary import check_regions, combine, deduplicate, extract_centres, load_official, refine
 
             pc = cfg["primary"]
-            cen = deduplicate(extract_centres(Path(pbf_env)), crs)
-            if len(cen):
-                pts = gpd.GeoDataFrame(cen, geometry=gpd.points_from_xy(cen["x"], cen["y"]), crs=crs)
-                cen["nuts2"] = _attach(pts, nuts, ["region_id"], 2000)["region_id"].astype(str).str[:4].to_numpy()
+
+            def nuts2_of(frame):
+                if frame.empty:
+                    return np.array([], dtype=object)
+                g = gpd.GeoSeries(gpd.points_from_xy(frame["lon"], frame["lat"]), crs=4326).to_crs(crs)
+                pts = gpd.GeoDataFrame(frame.assign(x=g.x.to_numpy(), y=g.y.to_numpy()), geometry=g.to_numpy(), crs=crs)
+                return _attach(pts, nuts, ["region_id"], 2000)["region_id"].astype(str).str[:4].to_numpy()
+
+            osm = extract_centres(Path(pbf_env)) if pbf_env and Path(pbf_env).exists() else pd.DataFrame(columns=["osm", "name", "lon", "lat"])
+            osm = deduplicate(osm, crs).drop(columns=["x", "y"]) if len(osm) else osm
+            osm["nuts2"] = nuts2_of(osm)
+            oc = pc.get("official")
+            if oc:
+                off_path = src.local("health_centres", oc["name"], config_path.resolve().parent.parent / oc["copy"], oc["sha256"], oc.get("url", oc["copy"]), list(oc["sources"]))
+                off = load_official(off_path)
+                off["nuts2"] = nuts2_of(off)
+                off = refine(off, osm, crs, float(oc.get("snap_m", 1000)))
+                covered = set(oc["regions"])
+                stray = off[~off["nuts2"].isin(covered)]
+                outside_names = [f"{r['name']} ({r['nuts2']})" for _, r in stray.iterrows()]
+                if outside_names:
+                    print(f"health centres: {len(outside_names)} of the official list fall outside the regions it covers and are left out: {outside_names}", flush=True)
+                cen = combine(off[off["nuts2"].isin(covered)], osm.assign(ype=""), covered)
             else:
-                cen["nuts2"] = []
+                covered = set()
+                outside_names = []
+                cen = osm.assign(source="openstreetmap", placed_by="openstreetmap", address="", ype="")
             table, accepted = check_regions(cen, pc)
             cen["accepted"] = cen["nuts2"].isin(accepted)
             use = cen[cen["accepted"]]
@@ -622,7 +661,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             cells["drive_min_primary"] = np.where(checked, mp, np.nan)
             cells["primary_checked"] = checked
             cells[f"underserved_primary_{pt}min"] = np.where(checked, np.where(~np.isfinite(mp) | (mp > pt), cells["vulnerable"], 0.0), np.nan)
-            centres_out = (cen.drop(columns=["x", "y"]), table)
+            centres_out = (cen.drop(columns=[c for c in ("x", "y") if c in cen.columns]), table)
             primary = {
                 "used": True,
                 "minutes": pt,
@@ -635,8 +674,14 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 "underserved": float(np.nansum(cells[f"underserved_primary_{pt}min"].to_numpy())),
                 "source": pc["source"],
                 "elstat_source": pc["elstat_source"],
+                "official_source": oc["name"] if oc else None,
+                "official_regions": sorted(covered),
+                "official_left_out": outside_names,
+                "centres_official": int((cen["source"] == "official list").sum()),
+                "centres_openstreetmap": int((cen["source"] == "openstreetmap").sum()),
+                "placed_by": {str(k): int(v) for k, v in cen["placed_by"].value_counts().items()},
             }
-            print(f"health centres: {len(cen)} found on the map, {len(use)} used in {len(accepted)} of {len(table)} regions", flush=True)
+            print(f"health centres: {len(cen)} in all ({int((cen['source'] == 'official list').sum())} from the official lists), {len(use)} used in {len(accepted)} of {len(table)} regions", flush=True)
 
         wildfire_years = []
         try:

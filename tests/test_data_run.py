@@ -851,3 +851,99 @@ def test_health_centres_count_only_where_elstat_agrees(result, tmp_path):
     dim = pd.read_excel(book, sheet_name="Municipalities", dtype={"dimos_code": str}).set_index("dimos_code")
     assert not bool(dim.loc["0201", "primary_checked"]) and pd.isna(dim.loc["0201", "mean_minutes_to_primary_care"])
     assert bool(dim.loc["0101", "primary_checked"])
+
+
+def test_health_centres_from_official_list_snap_to_the_map_and_replace_it(result, tmp_path):
+    import hashlib
+    import os
+
+    import osmium
+
+    from egsupf.primary import load_official
+
+    summary, out = result
+    ll = gpd.GeoSeries(gpd.points_from_xy([X0 + 20500, X0 + 30500, X0 + 20900, X0 + 26500, X0 + 62000], [Y0 + 500, Y0 + 500, Y0 + 900, Y0 + 500, Y0 + 2000]), crs=3035).to_crs(4326)
+    pbf = tmp_path / "hc2.osm.pbf"
+    w = osmium.SimpleWriter(str(pbf), overwrite=True)
+    w.add_node(osmium.osm.mutable.Node(id=1, location=(ll.x[0], ll.y[0]), tags={"amenity": "clinic", "name": "Κέντρο Υγείας Α"}))
+    w.add_node(osmium.osm.mutable.Node(id=2, location=(ll.x[1], ll.y[1]), tags={"amenity": "clinic", "name": "Κέντρο Υγείας Χ"}))
+    w.close()
+    ref = out.parent / "data" / "reference"
+    ref.mkdir(parents=True, exist_ok=True)
+    book = ref / "hc.xlsx"
+    rows = [
+        {"ype": "5", "name": "Κέντρο Υγείας Α", "address": "Οδός 1, Α", "lon": float(ll.x[2]), "lat": float(ll.y[2]), "placed_by": "address", "source_url": "https://t/ype", "retrieved": "2026-12-07"},
+        {"ype": "5", "name": "Κέντρο Υγείας Β", "address": "Β", "lon": float(ll.x[3]), "lat": float(ll.y[3]), "placed_by": "health region map", "source_url": "https://t/ype", "retrieved": "2026-12-07"},
+        {"ype": "5", "name": "Κέντρο Υγείας Νησιού", "address": "Γ", "lon": float(ll.x[4]), "lat": float(ll.y[4]), "placed_by": "town", "source_url": "https://t/ype", "retrieved": "2026-12-07"},
+    ]
+    pd.DataFrame(rows).to_excel(book, sheet_name="centres", index=False)
+    digest = hashlib.sha256(book.read_bytes()).hexdigest()
+    official = f"""
+[primary.official]
+name = "test official list"
+copy = "data/reference/hc.xlsx"
+sha256 = "{digest}"
+snap_m = 1000
+regions = ["EL61"]
+sources = ["https://t/ype"]
+"""
+    cfgdir = out.parent / "cfg"
+    cfgdir.mkdir(exist_ok=True)
+    cfg = cfgdir / "config_official.toml"
+    cfg.write_text((out.parent / "config.toml").read_text(encoding="utf-8") + PRIMARY + official, encoding="utf-8")
+    files = {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+        "https://t/admin.xlsx": out.parent / "admin.xlsx",
+    }
+    os.environ["EGSUPF_OSM_PBF"] = str(pbf)
+    try:
+        s = run(cfg, tmp_path / "out6", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    finally:
+        os.environ.pop("EGSUPF_OSM_PBF", None)
+    p = s["primary"]
+    assert p["centres_official"] == 2 and p["centres_openstreetmap"] == 0
+    assert p["official_left_out"] == ["Κέντρο Υγείας Νησιού (EL42)"]
+    assert p["regions_accepted"] == ["EL61"] and p["official_regions"] == ["EL61"]
+    assert p["placed_by"] == {"openstreetmap": 1, "health region map": 1}
+    used = pd.read_excel(tmp_path / "out6" / "egsupf-data.xlsx", sheet_name="Health centres")
+    snapped = used[used["name"] == "Κέντρο Υγείας Α"].iloc[0]
+    assert abs(snapped["lon"] - ll.x[0]) < 1e-6 and snapped["osm"] == "n1"
+    assert "Κέντρο Υγείας Χ" not in set(used["name"])
+    src = json.loads((tmp_path / "out6" / "sources.json").read_text(encoding="utf-8"))
+    hc = [i for i in src["retrieved"] if i["key"] == "health_centres"]
+    assert len(hc) == 1 and hc[0]["sha256"] == digest and hc[0]["pages"] == ["https://t/ype"] and hc[0]["url"] == "data/reference/hc.xlsx"
+    bad = tmp_path / "bad.xlsx"
+    pd.DataFrame([dict(rows[0], lon=None)]).to_excel(bad, sheet_name="centres", index=False)
+    with pytest.raises(RuntimeError, match="no valid place"):
+        load_official(bad)
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace(digest, "0" * 64), encoding="utf-8")
+    os.environ["EGSUPF_OSM_PBF"] = str(pbf)
+    try:
+        with pytest.raises(Exception, match="SHA-256"):
+            run(cfg, tmp_path / "out7", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    finally:
+        os.environ.pop("EGSUPF_OSM_PBF", None)
+
+
+def test_refine_never_moves_a_centre_onto_one_already_placed():
+    from egsupf.primary import refine
+
+    off = pd.DataFrame([
+        {"ype": "1", "name": "Κέντρο Υγείας Χ 1ο", "address": "Α 1", "lon": 23.7500, "lat": 37.9800, "placed_by": "openstreetmap", "source_url": "u", "retrieved": "d"},
+        {"ype": "1", "name": "Κέντρο Υγείας Χ 2ο", "address": "Β 7", "lon": 23.7560, "lat": 37.9800, "placed_by": "address", "source_url": "u", "retrieved": "d"},
+        {"ype": "1", "name": "Κέντρο Υγείας Ψ", "address": "Γ 3", "lon": 23.8000, "lat": 37.9800, "placed_by": "town", "source_url": "u", "retrieved": "d"},
+    ])
+    osm = pd.DataFrame([
+        {"osm": "n1", "name": "Κέντρο Υγείας Χ", "lon": 23.75001, "lat": 37.98001},
+        {"osm": "n2", "name": "Κέντρο Υγείας Ψ", "lon": 23.8040, "lat": 37.9810},
+    ])
+    r = refine(off, osm)
+    assert r.loc[1, "placed_by"] == "address" and r.loc[1, "osm"] == ""
+    assert r.loc[2, "placed_by"] == "openstreetmap" and r.loc[2, "osm"] == "n2"
+    assert r.loc[0, "lon"] == 23.75
