@@ -6,8 +6,8 @@
       "url": "https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg",
       "sha256": "3d7199c0b88040785d609dcf69ade80cf0843941b6deff4aa714a442c72f2dd6",
       "bytes": 64643072,
-      "retrieved_at": "2026-12-07T10:41:16+00:00",
-      "seconds": 3.6
+      "retrieved_at": "2026-12-07T11:01:43+00:00",
+      "seconds": 3.5
     },
     {
       "key": "regions",
@@ -15,8 +15,8 @@
       "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson",
       "sha256": "554336d416056abcd1d6f3239e3d5893560ca180056971557403c6fd8ff66d2c",
       "bytes": 28176705,
-      "retrieved_at": "2026-12-07T10:41:18+00:00",
-      "seconds": 2.4
+      "retrieved_at": "2026-12-07T11:01:46+00:00",
+      "seconds": 2.2
     },
     {
       "key": "grid",
@@ -24,8 +24,8 @@
       "url": "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip",
       "sha256": "18a467e3d96b71dd89f0440cc184751bded45721cdff8ba778ece79d7a4f5843",
       "bytes": 566125577,
-      "retrieved_at": "2026-12-07T10:41:49+00:00",
-      "seconds": 29.5
+      "retrieved_at": "2026-12-07T11:02:17+00:00",
+      "seconds": 29.4
     },
     {
       "key": "hospitals",
@@ -33,8 +33,8 @@
       "url": "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv",
       "sha256": "37edfccff7f15a64e5369b3dde0a83148f1026cf47e1604cfa302467d1130f39",
       "bytes": 206895,
-      "retrieved_at": "2026-12-07T10:41:55+00:00",
-      "seconds": 1.0
+      "retrieved_at": "2026-12-07T11:02:22+00:00",
+      "seconds": 0.8
     },
     {
       "key": "schools",
@@ -42,8 +42,8 @@
       "url": "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv",
       "sha256": "48659dd445375248045c3984267721290af95208aad0ed8fabefb437d376e0dc",
       "bytes": 2102099,
-      "retrieved_at": "2026-12-07T10:41:56+00:00",
-      "seconds": 1.5
+      "retrieved_at": "2026-12-07T11:02:23+00:00",
+      "seconds": 1.3
     },
     {
       "key": "roads",
@@ -52,7 +52,7 @@
       "file": "greece-261206.osm.pbf",
       "sha256": "6304295f3fe2be1b9ac484fba63189c364cc04d24a161d87f1ea001837bd3008",
       "bytes": 343761259,
-      "retrieved_at": "2026-12-07T10:37:11+00:00"
+      "retrieved_at": "2026-12-07T10:57:50+00:00"
     },
     {
       "key": "thrive_wildfire",
@@ -60,8 +60,8 @@
       "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx",
       "sha256": "62c1eb74e53a10e0d4faedfb510764f5dc6d97edc467708db65e52fcd80639ed",
       "bytes": 245266,
-      "retrieved_at": "2026-12-07T10:42:55+00:00",
-      "seconds": 0.4
+      "retrieved_at": "2026-12-07T11:03:22+00:00",
+      "seconds": 0.1
     },
     {
       "key": "thrive_flood",
@@ -69,8 +69,8 @@
       "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg",
       "sha256": "344b7719c8e7e13933a02aa0ab12d748b3d1fd125e6a1f3035f1bf1f2d1167ab",
       "bytes": 3653632,
-      "retrieved_at": "2026-12-07T10:42:56+00:00",
-      "seconds": 0.4
+      "retrieved_at": "2026-12-07T11:03:22+00:00",
+      "seconds": 0.2
     },
     {
       "key": "admin",
@@ -78,7 +78,7 @@
       "url": "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx",
       "sha256": "7bca25fef57294a7b9a75531658d530187622e03e084460082de3d6be79d5534",
       "bytes": 1157685,
-      "retrieved_at": "2026-12-07T10:43:16+00:00",
+      "retrieved_at": "2026-12-07T11:03:43+00:00",
       "seconds": 0.0,
       "copy_in_repository": "/home/runner/work/egsupf/egsupf/data/reference/MON_PLI_DHM_OIKISN_2021.xlsx",
       "note": "the official server refused the download (could not download https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx: HTTP Error 403: Forbidden); the identical official file kept in the repository was used"

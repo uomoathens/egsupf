@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.8.0",
-  "generated_at": "2026-12-07T10:43:18+00:00",
+  "egsupf_version": "0.8.1",
+  "generated_at": "2026-12-07T11:03:44+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -62,7 +62,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261206.osm.pbf",
-    "retrieved_at": "2026-12-07T10:37:11+00:00",
+    "retrieved_at": "2026-12-07T10:57:50+00:00",
     "cells_routed": 29539,
     "cells_without_route": 1510,
     "median_snap_m": 91.19047539
