@@ -385,10 +385,15 @@ select{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px
 .qi.none{cursor:default;color:var(--text-muted)}
 .gl{display:none;height:620px;border-radius:8px;overflow:hidden;background:var(--surface-1)}
 .gl-on .gl{display:block}
-.gl-on #cv,.gl-on #cvh{display:none}
+.gl-on>canvas{display:none}
+.chart:fullscreen{background:var(--surface-0)}
+.chart:fullscreen .gl{height:100vh;border-radius:0}
 #map:fullscreen{background:var(--surface-0)}
 #map:fullscreen .gl{height:100vh;border-radius:0}
 @media (max-width:640px){.gl{height:460px}}
+select{max-width:100%}
+.src a,.note a,section p a{overflow-wrap:anywhere}
+@media (max-width:700px){section table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}.controls label{flex-wrap:wrap;max-width:100%}.controls label select{flex:1 1 100%;min-width:0}section{padding:16px 14px}}
 .maplibregl-ctrl-attrib{font-size:11px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 canvas{display:block;width:100%;height:auto;border-radius:8px}
@@ -481,6 +486,18 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 <div class="chart" id="map"><div id="gl" class="gl"></div><canvas id="cv"></canvas><canvas id="cvh"></canvas><div class="tip" id="mapTip"></div></div>
 <p class="note" data-t="mapN"></p>
 </section>
+<section id="secPlan">
+<h2 data-t="planH"></h2>
+<p class="lead" data-t="planL"></p>
+<div class="controls"><label id="planModeL"><span data-t="modeL"></span> <select id="planMode"></select></label><label><span data-t="unitsL"></span> <input type="range" id="kSel" min="1" max="20" value="10" style="width:220px"> <b id="kVal"></b></label></div>
+<div class="tiles" id="planTiles" style="margin:10px 0"></div>
+<div class="legend" id="planLegend"></div>
+<div class="chart" id="pmap"><div id="pgl" class="gl"></div><canvas id="pcv"></canvas><canvas id="pcvh" style="position:absolute;left:0;top:0;pointer-events:none"></canvas><div class="tip" id="pmapTip"></div></div>
+<h3 class="h3" data-t="curveH"></h3>
+<div class="chart" id="curve"><div class="tip" id="curveTip"></div></div>
+<details open><summary data-t="asTable"></summary><div id="planTable"></div></details>
+<p class="note" data-t="planN"></p>
+</section>
 <section id="secWhat">
 <h2 data-t="wiH"></h2>
 <p class="lead" data-t="wiL"></p>
@@ -492,7 +509,7 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 </div>
 <div class="tiles" id="wiTiles" style="margin:10px 0"></div>
 <div class="legend" id="wiLegend"></div>
-<div class="chart" id="wmap"><canvas id="wcv" style="cursor:crosshair"></canvas><div class="tip" id="wmapTip"></div></div>
+<div class="chart" id="wmap"><div id="wgl" class="gl"></div><canvas id="wcv" style="cursor:crosshair"></canvas><div class="tip" id="wmapTip"></div></div>
 <p class="note" id="wiMsg"></p>
 <div id="wiList"></div>
 <p class="note" data-t="wiN"></p>
@@ -504,10 +521,31 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 <div class="tiles" id="dzTiles" style="margin:10px 0"></div>
 <p class="note" id="dzFacts"></p>
 <div class="legend" id="dzLegend"></div>
-<div class="chart" id="dmap"><canvas id="dcv"></canvas><div class="tip" id="dmapTip"></div></div>
+<div class="chart" id="dmap"><div id="dgl" class="gl"></div><canvas id="dcv"></canvas><div class="tip" id="dmapTip"></div></div>
 <h3 class="h3" data-t="dzTblH"></h3>
 <div id="dzTable"></div>
 <p class="note" data-t="dzN"></p>
+</section>
+<section>
+<h2 data-t="barH"></h2>
+<p class="lead" data-t="barL"></p>
+<div class="controls"><label><span data-t="threshold"></span> <select id="thr"></select></label></div>
+<div class="legend" id="barLegend"></div>
+<div class="chart" id="bars"><div class="tip" id="barTip"></div></div>
+<details><summary data-t="asTable"></summary><div id="barTable"></div></details>
+</section>
+<section>
+<h2 data-t="hazH"></h2>
+<p class="lead" data-t="hazL"></p>
+<div class="controls"><label><span data-t="hazard"></span> <select id="haz"></select></label></div>
+<div class="legend" id="hazLegend"></div>
+<div class="chart" id="hz"><div class="tip" id="hzTip"></div></div>
+</section>
+<section>
+<h2 data-t="sctH"></h2>
+<p class="lead" data-t="sctL"></p>
+<div class="legend" id="sctLegend"></div>
+<div class="chart" id="sct"><div class="tip" id="sctTip"></div></div>
 </section>
 <section id="secPri">
 <h2 data-t="prH"></h2>
@@ -520,26 +558,6 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 <h2 data-t="checkH"></h2>
 <p class="lead" data-t="checkL"></p>
 <div id="checks"></div>
-</section>
-<section>
-<h2 data-t="barH"></h2>
-<p class="lead" data-t="barL"></p>
-<div class="controls"><label><span data-t="threshold"></span> <select id="thr"></select></label></div>
-<div class="legend" id="barLegend"></div>
-<div class="chart" id="bars"><div class="tip" id="barTip"></div></div>
-<details><summary data-t="asTable"></summary><div id="barTable"></div></details>
-</section>
-<section id="secPlan">
-<h2 data-t="planH"></h2>
-<p class="lead" data-t="planL"></p>
-<div class="controls"><label id="planModeL"><span data-t="modeL"></span> <select id="planMode"></select></label><label><span data-t="unitsL"></span> <input type="range" id="kSel" min="1" max="20" value="10" style="width:220px"> <b id="kVal"></b></label></div>
-<div class="tiles" id="planTiles" style="margin:10px 0"></div>
-<div class="legend" id="planLegend"></div>
-<div class="chart" id="pmap"><canvas id="pcv"></canvas><canvas id="pcvh" style="position:absolute;left:0;top:0;pointer-events:none"></canvas><div class="tip" id="pmapTip"></div></div>
-<h3 class="h3" data-t="curveH"></h3>
-<div class="chart" id="curve"><div class="tip" id="curveTip"></div></div>
-<details open><summary data-t="asTable"></summary><div id="planTable"></div></details>
-<p class="note" data-t="planN"></p>
 </section>
 <section id="secModel">
 <h2 data-t="modelH"></h2>
@@ -557,19 +575,6 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 <div class="legend" id="phiLegend"></div>
 <div class="chart" id="phi"><div class="tip" id="phiTip"></div></div>
 <details><summary data-t="asTable"></summary><div id="sitesTable"></div></details>
-</section>
-<section>
-<h2 data-t="sctH"></h2>
-<p class="lead" data-t="sctL"></p>
-<div class="legend" id="sctLegend"></div>
-<div class="chart" id="sct"><div class="tip" id="sctTip"></div></div>
-</section>
-<section>
-<h2 data-t="hazH"></h2>
-<p class="lead" data-t="hazL"></p>
-<div class="controls"><label><span data-t="hazard"></span> <select id="haz"></select></label></div>
-<div class="legend" id="hazLegend"></div>
-<div class="chart" id="hz"><div class="tip" id="hzTip"></div></div>
 </section>
 <section>
 <h2 data-t="methH"></h2>
@@ -592,7 +597,7 @@ t1:(x)=>`Older people and children beyond ${x}`,t1s:(s)=>`${pct(s)} of all resid
 t2:(x)=>`Beyond ${x}`,t3:"Residents who cannot reach a hospital without crossing the sea",t3s:"no road leads to a hospital",t4:"Priority municipalities",t4s:(x)=>`top 10 % under ${x}`,
 checkH:"The check before anything else",checkL:"The 1 km grid is summed over Greece and compared with the official census totals of ELSTAT. Nothing is built on the grid unless both totals agree within tolerance.",
 chk:["Check","EGSUPF","ELSTAT","Difference","Within tolerance"],yes:"yes",no:"no",
-verdictOk:"Both totals agree with ELSTAT, so the results below can be used.",verdictNo:"The grid does not agree with ELSTAT; the results below are not to be used.",
+verdictOk:"Both totals agree with ELSTAT, so the results on this page can be used.",verdictNo:"The grid does not agree with ELSTAT; the results on this page are not to be used.",
 mapH:"How far each square kilometre is from a hospital",mapL:"Each square is one inhabited square kilometre. Choose how to colour it. Hover for the place, the time and the people who live there.",
 view:"Show",vMin:"Minutes by road",vKm:"Straight-line kilometres",vThr:(t)=>`Beyond ${t} minutes`,
 noHospC:"A hospital only across the sea",glHosp:"Public general hospital",glHc:"Health Centre",glKind:"Type",glZoom:"Zoom with the + and − buttons, or hold Ctrl and scroll. Click a square to open its Municipality",findL:"Find your Municipality",qPh:"Type a municipality, town or village, e.g. Skopelos, Glossa, Karditsa",qMuni:"Municipality",qVillage:"Community",qNone:"Nothing found. Try another spelling or a nearby town",within:"Within",beyond:"Beyond",
@@ -650,7 +655,7 @@ wiT1:(x)=>`Older people and children brought within ${x}`,wiT1s:(n)=>`of ${fmt(n
 wiHere:"A unit here",wiAlone:"On its own",wiMore:"In addition to your other units",wiClick:"Click to add it",wiRemove:"Click to remove it",wiNone:"No inhabited place near here; move closer to a village or town.",wiMax:"Five units at most; remove one to add another.",wiFail:"The road times for this tool could not be loaded.",wiStart:"Click on the map to place the first unit.",
 wiTbl:(x)=>["Unit","Place","Municipality","On its own",`Added to the units before it`,""],wiMun:(x)=>`Municipalities that gain, by people brought within ${x}`,wiMunTbl:(x)=>["Municipality","Region",`Brought within ${x}`],
 wiLegNew:"Brought within reach by your units",wiLegFar:"Still beyond reach",wiLegOk:"Already within reach",wiLegHeat:"People a unit there would bring within reach",
-wiN:"A unit here means a point of first care able to receive patients, as in the plan below. Times are by car on OpenStreetMap roads, computed for one inhabited square in every block of about 5 by 5 km, and your click is matched to the nearest of these. A unit helps only the places it can reach by road; routes never use a ferry. The numbers count residents aged 65+ or under 15 from the census grid of 2021.",
+wiN:"A unit here means a point of first care able to receive patients, as in the plan above. Times are by car on OpenStreetMap roads, computed for one inhabited square in every block of about 5 by 5 km, and your click is matched to the nearest of these. A unit helps only the places it can reach by road; routes never use a ferry. The numbers count residents aged 65+ or under 15 from the census grid of 2021.",
 planH:"Plan: where new health units would bring the most people within reach",planL:"Choose how many new units the health system could open (a health centre with emergency cover, an extended rural surgery or a mobile unit). Choose also what counts as care: a hospital within 45 minutes, or first care, a Health Centre or hospital within 30 minutes. The map shows the older people and children beyond reach: in blue those the units would bring within reach, in orange those still beyond it. Units are added one at a time, each where it brings the most people not yet covered, with real road times.",
 unitsL:"New units",pBeyond:(x,m)=>m==="p"?`Older people and children beyond ${x} of first care today`:`Older people and children beyond ${x} of a hospital today`,pChecked:"in the regions where the Health Centres agree with ELSTAT",modeL:"Care counted",modeH:"Hospital",modeP:"First care: Health Centre or hospital",alreadyH:(m)=>`Already within ${m} minutes of a hospital`,alreadyP:(m)=>`Already within ${m} minutes of first care`,dNearH:"Where first care is given today",dNearL:"For each square of the municipality, the nearest Health Centre or public general hospital by road; older people and children who reach each one first, and the mean time of all residents who do.",dNearTbl:["Place of first care","Kind","Older people and children","Mean minutes"],kindC:"Health Centre",kindH:"Hospital",pReached:(k,x)=>`Brought within ${x} by ${k} ${k===1?"unit":"units"}`,pLeft:"Still beyond reach",pIsl:(v)=>`of whom ${v} with no road to a hospital`,
 reachedC:"Brought within reach",leftC:"Still beyond reach",unitC:"New unit",curveH:"How much each additional unit adds (share of older people and children beyond reach)",
@@ -666,7 +671,7 @@ t1:(x)=>`Ηλικιωμένοι και παιδιά πέρα από ${x}`,t1s:(s
 t2:(x)=>`Πέρα από ${x}`,t3:"Κάτοικοι που δεν φτάνουν σε νοσοκομείο χωρίς να περάσουν θάλασσα",t3s:"κανένας δρόμος δεν οδηγεί σε νοσοκομείο",t4:"Δήμοι προτεραιότητας",t4s:(x)=>`ανώτερο 10% στα ${x}`,
 checkH:"Ο έλεγχος πριν από κάθε άλλο",checkL:"Το πλέγμα του 1 km αθροίζεται για όλη την Ελλάδα και συγκρίνεται με τα επίσημα σύνολα της ΕΛΣΤΑΤ. Τίποτα δεν χτίζεται πάνω του αν τα δύο σύνολα δεν συμφωνούν μέσα στην ανοχή.",
 chk:["Έλεγχος","EGSUPF","ΕΛΣΤΑΤ","Διαφορά","Εντός ανοχής"],yes:"ναι",no:"όχι",
-verdictOk:"Και τα δύο σύνολα συμφωνούν με την ΕΛΣΤΑΤ, άρα τα παρακάτω αποτελέσματα μπορούν να χρησιμοποιηθούν.",verdictNo:"Το πλέγμα δεν συμφωνεί με την ΕΛΣΤΑΤ· τα παρακάτω αποτελέσματα δεν πρέπει να χρησιμοποιηθούν.",
+verdictOk:"Και τα δύο σύνολα συμφωνούν με την ΕΛΣΤΑΤ, άρα τα αποτελέσματα αυτής της σελίδας μπορούν να χρησιμοποιηθούν.",verdictNo:"Το πλέγμα δεν συμφωνεί με την ΕΛΣΤΑΤ· τα αποτελέσματα αυτής της σελίδας δεν πρέπει να χρησιμοποιηθούν.",
 mapH:"Πόσο μακριά από νοσοκομείο είναι κάθε τετραγωνικό χιλιόμετρο",mapL:"Κάθε τετράγωνο είναι ένα κατοικημένο τετραγωνικό χιλιόμετρο. Επιλέξτε πώς θα χρωματιστεί. Περάστε τον δείκτη πάνω του για τον τόπο, τον χρόνο και τους κατοίκους.",
 view:"Προβολή",vMin:"Λεπτά οδικώς",vKm:"Χιλιόμετρα σε ευθεία",vThr:(t)=>`Πέρα από ${t} λεπτά`,
 noHospC:"Νοσοκομείο μόνο πέρα από τη θάλασσα",glHosp:"Δημόσιο γενικό νοσοκομείο",glHc:"Κέντρο Υγείας",glKind:"Είδος",glZoom:"Zoom με τα κουμπιά + και −, ή με Ctrl και κύλιση. Κλικ σε ένα τετράγωνο ανοίγει τον Δήμο του",findL:"Βρείτε τον Δήμο σας",qPh:"Γράψτε Δήμο, πόλη ή χωριό, π.χ. Σκόπελος, Γλώσσα, Καρδίτσα",qMuni:"Δήμος",qVillage:"Κοινότητα",qNone:"Δεν βρέθηκε. Δοκιμάστε άλλη γραφή ή μια κοντινή πόλη",within:"Εντός",beyond:"Πέρα από",
@@ -724,7 +729,7 @@ wiT1:(x)=>`Ηλικιωμένοι και παιδιά που έρχονται ε
 wiHere:"Μονάδα εδώ",wiAlone:"Μόνη της",wiMore:"Επιπλέον των άλλων μονάδων σας",wiClick:"Κάντε κλικ για να την προσθέσετε",wiRemove:"Κάντε κλικ για να την αφαιρέσετε",wiNone:"Δεν υπάρχει κατοικημένο σημείο εδώ κοντά· πλησιάστε σε χωριό ή πόλη.",wiMax:"Έως πέντε μονάδες· αφαιρέστε μία για να προσθέσετε άλλη.",wiFail:"Δεν φορτώθηκαν οι οδικοί χρόνοι αυτού του εργαλείου.",wiStart:"Κάντε κλικ στον χάρτη για να τοποθετήσετε την πρώτη μονάδα.",
 wiTbl:(x)=>["Μονάδα","Τόπος","Δήμος","Μόνη της","Επιπλέον των προηγούμενων",""],wiMun:(x)=>`Δήμοι που ωφελούνται, με όσους έρχονται εντός ${gen(x)}`,wiMunTbl:(x)=>["Δήμος","Περιφέρεια",`Έρχονται εντός ${gen(x)}`],
 wiLegNew:"Έρχονται εντός απόστασης με τις μονάδες σας",wiLegFar:"Παραμένουν μακριά",wiLegOk:"Ήδη εντός απόστασης",wiLegHeat:"Άνθρωποι που θα έφερνε μια μονάδα εκεί",
-wiN:"Μονάδα εδώ σημαίνει σημείο πρώτης φροντίδας που μπορεί να δεχτεί ασθενείς, όπως στο σχέδιο παρακάτω. Οι χρόνοι είναι με αυτοκίνητο στους δρόμους του OpenStreetMap, υπολογισμένοι για ένα κατοικημένο τετράγωνο σε κάθε περιοχή περίπου 5 επί 5 km, και το κλικ σας αντιστοιχίζεται στο πλησιέστερο από αυτά. Μια μονάδα βοηθά μόνο όσους φτάνει οδικώς· οι διαδρομές δεν χρησιμοποιούν ποτέ πλοίο. Οι αριθμοί μετρούν κατοίκους 65+ ή κάτω των 15 από το πλέγμα της απογραφής 2021.",
+wiN:"Μονάδα εδώ σημαίνει σημείο πρώτης φροντίδας που μπορεί να δεχτεί ασθενείς, όπως στο σχέδιο παραπάνω. Οι χρόνοι είναι με αυτοκίνητο στους δρόμους του OpenStreetMap, υπολογισμένοι για ένα κατοικημένο τετράγωνο σε κάθε περιοχή περίπου 5 επί 5 km, και το κλικ σας αντιστοιχίζεται στο πλησιέστερο από αυτά. Μια μονάδα βοηθά μόνο όσους φτάνει οδικώς· οι διαδρομές δεν χρησιμοποιούν ποτέ πλοίο. Οι αριθμοί μετρούν κατοίκους 65+ ή κάτω των 15 από το πλέγμα της απογραφής 2021.",
 planH:"Σχέδιο: πού νέες μονάδες υγείας θα έφερναν τους περισσότερους ανθρώπους σε πρόσβαση",planL:"Επιλέξτε πόσες νέες μονάδες θα μπορούσε να ανοίξει το σύστημα υγείας (Κέντρο Υγείας με επείγοντα, ενισχυμένο περιφερειακό ιατρείο ή κινητή μονάδα). Επιλέξτε επίσης τι μετρά ως φροντίδα: νοσοκομείο εντός 45 λεπτών, ή πρώτη φροντίδα, Κέντρο Υγείας ή νοσοκομείο εντός 30 λεπτών. Ο χάρτης δείχνει τους ηλικιωμένους και τα παιδιά που μένουν μακριά: με μπλε όσους οι μονάδες θα έφερναν σε πρόσβαση, με πορτοκαλί όσους μένουν μακριά. Οι μονάδες προστίθενται μία μία, η καθεμία εκεί όπου καλύπτει τους περισσότερους ακάλυπτους, με πραγματικούς χρόνους δρόμου.",
 unitsL:"Νέες μονάδες",pBeyond:(x,m)=>m==="p"?`Ηλικιωμένοι και παιδιά πέρα από ${x} από πρώτη φροντίδα σήμερα`:`Ηλικιωμένοι και παιδιά πέρα από ${x} από νοσοκομείο σήμερα`,pChecked:"στις Περιφέρειες όπου τα Κέντρα Υγείας συμφωνούν με την ΕΛΣΤΑΤ",modeL:"Ως φροντίδα μετρά",modeH:"Νοσοκομείο",modeP:"Πρώτη φροντίδα: Κέντρο Υγείας ή νοσοκομείο",alreadyH:(m)=>`Ήδη εντός ${m} λεπτών από νοσοκομείο`,alreadyP:(m)=>`Ήδη εντός ${m} λεπτών από πρώτη φροντίδα`,dNearH:"Πού δίνεται σήμερα η πρώτη φροντίδα",dNearL:"Για κάθε τετράγωνο του Δήμου, το πλησιέστερο οδικώς Κέντρο Υγείας ή δημόσιο γενικό νοσοκομείο· οι ηλικιωμένοι και τα παιδιά που φτάνουν πρώτα σε καθένα, και ο μέσος χρόνος όλων των κατοίκων που φτάνουν εκεί.",dNearTbl:["Σημείο πρώτης φροντίδας","Είδος","Ηλικιωμένοι και παιδιά","Μέσα λεπτά"],kindC:"Κέντρο Υγείας",kindH:"Νοσοκομείο",pReached:(k,x)=>`Εντός ${gen(x)} με ${k} ${k===1?"μονάδα":"μονάδες"}`,pLeft:"Μένουν μακριά",pIsl:(v)=>`από αυτούς ${v} χωρίς οδική πρόσβαση σε νοσοκομείο`,
 reachedC:"Έρχονται σε πρόσβαση",leftC:"Μένουν μακριά",unitC:"Νέα μονάδα",curveH:"Πόσο προσθέτει κάθε επιπλέον μονάδα (ποσοστό ηλικιωμένων και παιδιών πέρα από την πρόσβαση)",
@@ -794,7 +799,7 @@ function gLayers(){const m=GM.m;if(!m)return;const st=m.getStyle();const sym=st.
 const tp=css("--text-primary"),s1=css("--surface-1"),ts=css("--text-secondary");const fc=gCells();m.addSource("cells",{type:"geojson",data:fc});m.addSource("cellp",{type:"geojson",data:gCellPts(fc)});m.addLayer({id:"cells-lo",type:"circle",source:"cellp",maxzoom:8,paint:{"circle-color":["get","c"],"circle-opacity":["get","o"],"circle-radius":["interpolate",["linear"],["zoom"],4.5,1.1,6,1.7,8,3.4],"circle-stroke-width":0}},first);m.addLayer({id:"cells",type:"fill",source:"cells",minzoom:7.6,paint:{"fill-color":["get","c"],"fill-opacity":["get","o"],"fill-antialias":false}},first);m.addLayer({id:"cells-hl",type:"line",source:"cells",filter:["==",["id"],-1],paint:{"line-color":tp,"line-width":2}},first);
 if(D.bounds){m.addSource("bounds",{type:"geojson",data:"boundaries.json"});m.addLayer({id:"dimoi",type:"line",source:"bounds",filter:["==",["get","k"],0],minzoom:6.2,paint:{"line-color":ts,"line-width":["interpolate",["linear"],["zoom"],6.2,.4,10,1.3],"line-opacity":.7}},first);m.addLayer({id:"regions",type:"line",source:"bounds",filter:["==",["get","k"],1],paint:{"line-color":tp,"line-width":["interpolate",["linear"],["zoom"],5,.7,10,2.2],"line-opacity":.75}},first);m.addLayer({id:"dimos-sel",type:"line",source:"bounds",filter:["==",["get","d"],-1],paint:{"line-color":tp,"line-width":3}})}
 m.addSource("hc",{type:"geojson",data:gPts(D.hc||[])});m.addSource("hosp",{type:"geojson",data:gPts(D.hosp||[])});m.addLayer({id:"hc",type:"circle",source:"hc",minzoom:6,paint:{"circle-radius":["interpolate",["linear"],["zoom"],6,2.5,11,5.5],"circle-color":s1,"circle-stroke-color":tp,"circle-stroke-width":1.5}});m.addLayer({id:"hosp",type:"circle",source:"hosp",paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,3.5,11,7.5],"circle-color":tp,"circle-stroke-color":s1,"circle-stroke-width":2}});
-if(D.model){m.addSource("sites",{type:"geojson",data:gSites()});m.addLayer({id:"sites",type:"circle",source:"sites",paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,8,10,14],"circle-color":"rgba(0,0,0,0)","circle-stroke-color":tp,"circle-stroke-width":2}});m.addLayer({id:"sites-n",type:"symbol",source:"sites",layout:{"text-field":["get","r"],"text-font":GM.font,"text-size":12,"text-offset":[1.4,0],"text-anchor":"left","text-allow-overlap":true},paint:{"text-color":tp,"text-halo-color":s1,"text-halo-width":1.5}})}
+if(D.model){m.addSource("sites",{type:"geojson",data:gSites()});m.addSource("sitest",{type:"geojson",data:gSites()});m.addLayer({id:"sites",type:"circle",source:"sites",paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,8,10,14],"circle-color":"rgba(0,0,0,0)","circle-stroke-color":tp,"circle-stroke-width":2}});m.addLayer({id:"sites-n",type:"symbol",source:"sitest",layout:{"text-field":["get","r"],"text-font":GM.font,"text-size":12,"text-offset":[1.4,0],"text-anchor":"left","text-allow-overlap":true},paint:{"text-color":tp,"text-halo-color":s1,"text-halo-width":1.5}})}
 GM.ready=true;GM.key=null;gUpdate()}
 function gUpdate(){const m=GM.m;if(!m||!GM.ready)return;const fc=gCells();m.getSource("cells").setData(fc);m.getSource("cellp").setData(gCellPts(fc));m.setFilter("cells-hl",["==",["id"],-1]);if(m.getLayer("dimos-sel"))m.setFilter("dimos-sel",["==",["get","d"],SEL.muni?(muniIdx.get(SEL.muni)??-1):-1]);const key=SEL.region+"|"+SEL.muni;if(key!==GM.key){const first=GM.key===null;GM.key=key;m.fitBounds(gBounds(),{padding:30,maxZoom:10.5,duration:first?0:700})}}
 function gHover(m){const box=document.getElementById("mapTip");let last=-2;const leave=()=>{hide(box);if(GM.ready&&m.getLayer("cells-hl"))m.setFilter("cells-hl",["==",["id"],-1]);last=-2;m.getCanvas().style.cursor=""};m.on("mousemove",e=>{if(!GM.ready)return;const ids=["hosp","hc","sites","cells","cells-lo"].filter(x=>m.getLayer(x));const fs=m.queryRenderedFeatures([[e.point.x-3,e.point.y-3],[e.point.x+3,e.point.y+3]],{layers:ids});if(!fs.length){leave();return}const p=fs.find(f=>f.layer.id==="hosp")||fs.find(f=>f.layer.id==="hc");const ev=e.originalEvent;if(p){const kind=p.layer.id==="hosp"?t("glHosp"):t("glHc");tip(box,p.layer.id+p.id,`<b>${p.properties.n}</b>`+row(t("glKind"),kind),ev);if(last!==-1){m.setFilter("cells-hl",["==",["id"],-1]);last=-1}m.getCanvas().style.cursor="default";return}const c=fs.find(f=>f.layer.id==="cells")||fs.find(f=>f.layer.id==="cells-lo");if(!c){leave();return}const i=c.id;tip(box,"m"+i,cellTip(i),ev);if(i!==last){m.setFilter("cells-hl",["==",["id"],i]);last=i}m.getCanvas().style.cursor="crosshair"});m.on("mouseout",leave);m.on("movestart",()=>hide(box));m.on("click",e=>{if(!GM.ready)return;const fs=m.queryRenderedFeatures([[e.point.x-3,e.point.y-3],[e.point.x+3,e.point.y+3]],{layers:["cells","cells-lo"].filter(x=>m.getLayer(x))});if(!fs.length)return;const c=D.cells[fs[0].id];const d=D.dimoi[c[6]];if(!d||d.code===SEL.muni)return;SEL.region=d.region;SEL.muni=d.code;document.getElementById("q").value="";applySel();document.getElementById("secArea").scrollIntoView({behavior:"smooth",block:"start"})})}
@@ -823,7 +828,8 @@ let PM="h",WIM="h";const PA={};function PL(){return PM==="p"&&D.plan&&D.plan.fc?
 function planUI(){const P=PL();const sec=document.getElementById("secPlan");if(!P||!P.units.length){sec.style.display="none";return}sec.style.display="";modeOpts("planMode",!!(D.plan&&D.plan.fc),PM);const px=lab(P.minutes+"min");const sl=document.getElementById("kSel");sl.max=P.units.length;if(+sl.value>P.units.length)sl.value=P.units.length;const k=+sl.value;document.getElementById("kVal").textContent=k;const reached=P.units[k-1].cum*P.demand;
 document.getElementById("planTiles").innerHTML=[[t("pBeyond")(px,PM),fmt(P.demand),PM==="h"?t("pIsl")(fmt(P.island)):t("pChecked")],[t("pReached")(k,px),fmt(reached),pct(P.units[k-1].cum)],[t("pLeft"),fmt(P.demand-reached),pct(1-P.units[k-1].cum)]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]}</div></div>`).join("");
 drawPlanMap(k);curve(k);const h=t("ptbl");let s=`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>`;P.units.slice(0,k).forEach(u=>{s+=`<tr><td>${u.u}</td><td>${u.community}</td><td>${u.muni}</td><td>${u.region}</td><td>${fmt(u.people)}</td><td>${fmt(u.over65)}</td><td>${fmt(u.under15)}</td><td>${pct(u.cum)}</td><td style="text-align:left">${u.helped.map(x=>`${x[0]} (${fmt(x[1])})`).join(", ")}</td></tr>`});document.getElementById("planTable").innerHTML=s+"</table>"}
-function drawPlanMap(k){const VIEW=VIEWR;const P=PL();const cv=document.getElementById("pcv");const w=document.getElementById("pmap").clientWidth;const s=w/VIEW.w;const h=Math.ceil(VIEW.h*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const ov=document.getElementById("pcvh");ov.width=w*r;ov.height=h*r;ov.style.width=w+"px";ov.style.height=h+"px";ov.getContext("2d").setTransform(r,0,0,r,0,0);ov._last=null;const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const none=css("--none"),blue=css("--s1"),orange=css("--s2");const sz=Math.max(s,1.2);
+function drawPlanMap(k){drawPlanCanvas(k);gxRun("plan",PLANO,()=>{})}
+function drawPlanCanvas(k){const VIEW=VIEWR;const P=PL();const cv=document.getElementById("pcv");const w=document.getElementById("pmap").clientWidth;const s=w/VIEW.w;const h=Math.ceil(VIEW.h*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const ov=document.getElementById("pcvh");ov.width=w*r;ov.height=h*r;ov.style.width=w+"px";ov.style.height=h+"px";ov.getContext("2d").setTransform(r,0,0,r,0,0);ov._last=null;const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const none=css("--none"),blue=css("--s1"),orange=css("--s2");const sz=Math.max(s,1.2);
 const dim=SEL.region;const m0=SEL.muni;SEL.muni="";const sel=D.cells.map(inSel);SEL.muni=m0;D.cells.forEach((c,i)=>{g.globalAlpha=(dim&&!sel[i])||(PM==="p"&&c[8]===-2)?.15:1;const a=pAssign().get(i);g.fillStyle=a===undefined?none:(a>0&&a<=k?blue:orange);g.fillRect((c[0]-VIEW.x0)*s,(c[1]-VIEW.y0)*s,sz,sz)});g.globalAlpha=1;
 g.lineWidth=2;g.strokeStyle=css("--text-primary");g.font="600 11px system-ui,sans-serif";P.units.slice(0,k).forEach(u=>{const cx=(u.ix+.5-VIEW.x0)*s,cy=(u.iy+.5-VIEW.y0)*s;g.fillStyle=css("--surface-1");g.beginPath();g.arc(cx,cy,7,0,Math.PI*2);g.fill();g.stroke();g.fillStyle=css("--text-primary");g.textAlign="center";g.fillText(String(u.u),cx,cy+4)});g.textAlign="start";cv._s=s;
 document.getElementById("planLegend").innerHTML=`<span><i class="sq" style="background:${blue}"></i>${t("reachedC")}</span><span><i class="sq" style="background:${orange}"></i>${t("leftC")}</span><span><i class="sq" style="background:${none}"></i>${already(P.minutes)}</span><span><i class="dot" style="background:${css("--surface-1")};border:2px solid ${css("--text-primary")}"></i>${t("unitC")}</span>`}
@@ -877,7 +883,8 @@ const ml=S.municipalities.filter(r=>r.scenario===s.key&&(!SEL.region||r.region==
 document.getElementById("dzTable").innerHTML=ml.length?`<table class="num"><tr>${dzK(s,"dzTbl","dzTblF")(x).map(z=>`<th>${z}</th>`).join("")}</tr>${ml.map(r=>`<tr><td>${r.municipality}</td><td>${r.region}</td><td>${fmt(r.vulnerable_inside)}</td><td>${fmt(r.vulnerable_cut_off)}</td><td>${fmt(r.vulnerable_pushed_beyond)}</td><td>${fmt(r.vulnerable_slowed)}</td></tr>`).join("")}</table>`:`<p class="note">${t("dzNone")}</p>`;
 dzIdx=null;dzDraw()}
 function dzView(s){const S=D.disaster;let a=1e9,b=1e9,c2=-1e9,d2=-1e9;const hit=s.cells.filter(r=>dzStatus(r,S.minutes,S.delay)>0);(hit.length?hit:s.cells).forEach(r=>{const c=D.cells[r[0]];a=Math.min(a,c[0]);b=Math.min(b,c[1]);c2=Math.max(c2,c[0]);d2=Math.max(d2,c[1])});const m=Math.max(8,Math.round(Math.max(c2-a,d2-b)*.25));a-=m;b-=m;c2+=m;d2+=m;let w=c2-a+1,h=d2-b+1;const ar=1.25;if(w/h<ar){const nw=h*ar;a-=(nw-w)/2;w=nw}else{const nh=w/ar;b-=(nh-h)/2;h=nh}return {x0:a,y0:b,w,h}}
-function dzDraw(){const S=D.disaster;const s=S.scenarios[DZ];const V=dzView(s);const cv=document.getElementById("dcv");const w=document.getElementById("dmap").clientWidth;const sc=w/V.w;const h=Math.ceil(V.h*sc);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const sz=Math.max(sc,1.2);const col=[css("--none"),s.kind==="fire"?css("--s2"):css("--q2"),s.kind==="fire"?css("--q2"):css("--s2"),css("--q6")];const dim=SEL.region;
+function dzDraw(){dzCanvas();gxRun("dz",DZO,()=>{})}
+function dzCanvas(){const S=D.disaster;const s=S.scenarios[DZ];const V=dzView(s);const cv=document.getElementById("dcv");const w=document.getElementById("dmap").clientWidth;const sc=w/V.w;const h=Math.ceil(V.h*sc);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const sz=Math.max(sc,1.2);const col=[css("--none"),s.kind==="fire"?css("--s2"):css("--q2"),s.kind==="fire"?css("--q2"):css("--s2"),css("--q6")];const dim=SEL.region;
 s.cells.forEach(row=>{const c=D.cells[row[0]];const d=D.dimoi[c[6]];g.globalAlpha=dim&&d&&d.region!==SEL.region?.25:1;g.fillStyle=col[dzStatus(row,S.minutes,S.delay)];g.fillRect((c[0]-V.x0)*sc,(c[1]-V.y0)*sc,sz,sz)});g.globalAlpha=1;cv._s=sc;cv._v=V;
 document.getElementById("dzLegend").innerHTML=[[col[1],dzK(s,"dzL1","dzL1f")],[col[2],t("dzL2")],[col[3],t("dzL3")(lab(S.minutes+"min"),S.delay)],[col[0],t("dzL0")]].map(z=>`<span><i class="sq" style="background:${z[0]}"></i>${z[1]}</span>`).join("")}
 let dzIdx=null;
@@ -932,7 +939,8 @@ let h="";if(WIP.length){const hd=t("wiTbl")(x);h+=`<table class="num" id="wiTabl
 const top=[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);h+=`<h3 class="h3">${t("wiMun")(x)}</h3><table class="num"><tr>${t("wiMunTbl")(x).map(z=>`<th>${z}</th>`).join("")}</tr>${top.map(([d,v])=>`<tr><td>${D.dimoi[d]?D.dimoi[d].name:""}</td><td>${D.dimoi[d]?D.dimoi[d].region:""}</td><td>${fmt(v)}</td></tr>`).join("")}</table>`}
 const L2=document.getElementById("wiList");L2.innerHTML=h;L2.querySelectorAll("button[data-i]").forEach(b=>b.addEventListener("click",()=>{WIP.splice(+b.dataset.i,1);wiUI()}));
 document.getElementById("wiMsg").textContent=WIP.length?"":t("wiStart");wiDraw(taken)}
-function wiDraw(taken){const VIEW=VIEWR;const cv=document.getElementById("wcv");const w=document.getElementById("wmap").clientWidth;const s=w/VIEW.w;const h=Math.ceil(VIEW.h*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const none=css("--none"),blue=css("--s1"),orange=css("--s2");const sz=Math.max(s,1.2);const bit=wiBit();
+function wiDraw(taken){wiCanvas(taken);WIO.taken=taken;gxRun("wi",WIO,()=>{})}
+function wiCanvas(taken){const VIEW=VIEWR;const cv=document.getElementById("wcv");const w=document.getElementById("wmap").clientWidth;const s=w/VIEW.w;const h=Math.ceil(VIEW.h*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const none=css("--none"),blue=css("--s1"),orange=css("--s2");const sz=Math.max(s,1.2);const bit=wiBit();
 const dim=SEL.region;const m0=SEL.muni;SEL.muni="";const sel=D.cells.map(inSel);SEL.muni=m0;
 D.cells.forEach((c,i)=>{g.globalAlpha=(dim&&!sel[i])||(WIM==="p"&&c[8]===-2)?.25:1;g.fillStyle=taken.has(i)?blue:(wiBey(i,bit)&&c[5]>0?orange:none);g.fillRect((c[0]-VIEW.x0)*s,(c[1]-VIEW.y0)*s,sz,sz)});g.globalAlpha=1;
 const heat=document.getElementById("wiHeat").checked;let leg=`<span><i class="sq" style="background:${blue}"></i>${t("wiLegNew")}</span><span><i class="sq" style="background:${orange}"></i>${t("wiLegFar")}</span><span><i class="sq" style="background:${none}"></i>${t("wiLegOk")}</span>`;
@@ -948,6 +956,42 @@ function prUI(){const P=D.primary;const sec=document.getElementById("secPri");if
 document.getElementById("prTiles").innerHTML=[[t("prT1"),fmt(P.found),`${fmt(P.used)} ${L==="el"?"χρησιμοποιούνται":"used"}`],[t("prT2"),`${used} / ${P.check.length}`,""],[t("prT3")(x),fmt(P.underserved),t("prT3s")]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
 document.getElementById("prTable").innerHTML=`<table class="num"><tr>${t("prTbl").map(z=>`<th>${z}</th>`).join("")}</tr>${P.check.map(r=>`<tr><td>${L==="el"?r.region_el:r.region}</td><td style="text-align:left">${t("prSrc")[(P.official||[]).includes(r.nuts2)?0:1]}</td><td>${fmt(r.elstat_2024)}</td><td>${fmt(r.found_on_map)}</td><td>${r.difference>0?"+":""}${fmt(r.difference)}</td><td>±${fmt(r.allowed)}</td><td>${r.accepted?t("yes"):t("no")}</td></tr>`).join("")}</table>`}
 function sources(){document.getElementById("sources").innerHTML=D.sources.map(s=>`<li>${s.name}. <a href="${s.url}">${s.url.replace(/^https?:\/\//,"").slice(0,80)}</a>${s.at?` (${s.at.slice(0,10)})`:""}</li>`).join("")}
+const LAEAF=(()=>{const a=6378137,e2=.0066943800229,e=Math.sqrt(e2),r=Math.PI/180,p0=52*r,l0=10*r;const q=s=>(1-e2)*(s/(1-e2*s*s)-Math.log((1-e*s)/(1+e*s))/(2*e));const qp=q(1),b1=Math.asin(q(Math.sin(p0))/qp),Rq=a*Math.sqrt(qp/2),Dd=a*Math.cos(p0)/Math.sqrt(1-e2*Math.sin(p0)**2)/(Rq*Math.cos(b1));return(lon,lat)=>{const b=Math.asin(q(Math.sin(lat*r))/qp);const dl=lon*r-l0;const B=Rq*Math.sqrt(2/(1+Math.sin(b1)*Math.sin(b)+Math.cos(b1)*Math.cos(b)*Math.cos(dl)));return[4321000+B*Dd*Math.cos(b)*Math.sin(dl),3210000+(B/Dd)*(Math.cos(b1)*Math.sin(b)-Math.sin(b1)*Math.cos(b)*Math.cos(dl))]}})();
+function llCell(lng,lat){const G=D.geo;const p=LAEAF(lng,lat);return[(p[0]-G.x0)/G.m+.5,(G.y0-p[1])/G.m+.5]}
+const GX={};const EMPTYFC={type:"FeatureCollection",features:[]};
+function gLabels(m){const st=m.getStyle();const sym=st.layers.find(l=>l.type==="symbol"&&l.layout&&l.layout["text-font"]);GM.font=sym?sym.layout["text-font"]:(GM.font||["Noto Sans Regular"]);st.layers.forEach(l=>{if(l.type==="symbol"&&l.layout&&l.layout["text-field"]&&l.source)m.setLayoutProperty(l.id,"text-field",L==="el"?["coalesce",["get","name:el"],["get","name"]]:["coalesce",["get","name:en"],["get","name_en"],["get","name:latin"],["get","name"]])});return sym?sym.id:undefined}
+function gOutlines(m,first){if(!D.bounds)return;const tp=css("--text-primary"),ts=css("--text-secondary");m.addSource("bounds",{type:"geojson",data:"boundaries.json"});m.addLayer({id:"dimoi",type:"line",source:"bounds",filter:["==",["get","k"],0],minzoom:6.2,paint:{"line-color":ts,"line-width":["interpolate",["linear"],["zoom"],6.2,.4,10,1.3],"line-opacity":.7}},first);m.addLayer({id:"regions",type:"line",source:"bounds",filter:["==",["get","k"],1],paint:{"line-color":tp,"line-width":["interpolate",["linear"],["zoom"],5,.7,10,2.2],"line-opacity":.75}},first);m.addLayer({id:"dimos-sel",type:"line",source:"bounds",filter:["==",["get","d"],-1],paint:{"line-color":tp,"line-width":3}})}
+function gBoundsOf(test){const P=cellPolys();let a=180,b=90,c2=-180,d2=-90,n=0;D.cells.forEach((c,i)=>{if(!test(c,i))return;n++;P[i].forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c2=Math.max(c2,p[0]);d2=Math.max(d2,p[1])})});return n?[[a,b],[c2,d2]]:gBoundsAll()}
+function gBoundsRegion(){return SEL.region?gBoundsOf(c=>{const d=D.dimoi[c[6]];return d&&d.region===SEL.region}):gBoundsAll()}
+function gxPoly(c,i,props){return{type:"Feature",id:i,properties:props,geometry:{type:"Polygon",coordinates:[cellPolys()[i]]}}}
+function gxCellFC(list){return{type:"FeatureCollection",features:list.map(x=>gxPoly(D.cells[x[0]],x[0],x[1]))}}
+function gxPtFC(fc){return{type:"FeatureCollection",features:fc.features.map(f=>({type:"Feature",id:f.id,properties:f.properties,geometry:{type:"Point",coordinates:cellLL(D.cells[f.id])}}))}}
+function gxAddCells(m,id,first,colour,opacity){m.addSource(id,{type:"geojson",data:EMPTYFC});m.addSource(id+"p",{type:"geojson",data:EMPTYFC});m.addLayer({id:id+"-p",type:"circle",source:id+"p",maxzoom:8,paint:{"circle-color":colour,"circle-opacity":opacity,"circle-radius":["interpolate",["linear"],["zoom"],4.5,1.1,6,1.7,8,3.4],"circle-stroke-width":0}},first);m.addLayer({id:id+"-f",type:"fill",source:id,minzoom:7.6,paint:{"fill-color":colour,"fill-opacity":opacity,"fill-antialias":false}},first);m.addLayer({id:id+"-h",type:"line",source:id,filter:["==",["id"],-1],paint:{"line-color":css("--text-primary"),"line-width":2}},first)}
+function gxSetCells(m,id,fc){m.getSource(id).setData(fc);m.getSource(id+"p").setData(gxPtFC(fc))}
+function gxNumbers(m,id,fill){const tp=css("--text-primary"),s1=css("--surface-1");m.addSource(id,{type:"geojson",data:EMPTYFC});m.addSource(id+"t",{type:"geojson",data:EMPTYFC});m.addLayer({id:id,type:"circle",source:id,paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,9,10,13],"circle-color":fill||s1,"circle-stroke-color":tp,"circle-stroke-width":2}});m.addLayer({id:id+"-n",type:"symbol",source:id+"t",layout:{"text-field":["get","n"],"text-font":GM.font||["Noto Sans Regular"],"text-size":12,"text-allow-overlap":true,"text-ignore-placement":true},paint:{"text-color":tp}})}
+function gxNumFC(list){return{type:"FeatureCollection",features:list.map(x=>({type:"Feature",id:x[0],properties:{n:String(x[1]),u:x[1]},geometry:{type:"Point",coordinates:x[2]}}))}}
+function gxQuery(m,e,ids,px){const p=px||3;return m.queryRenderedFeatures([[e.point.x-p,e.point.y-p],[e.point.x+p,e.point.y+p]],{layers:ids.filter(x=>m.getLayer(x))})}
+function gxMap(id,o){let s=GX[id];const box=document.getElementById(o.box);const dk=isDark();if(s&&(dk!==s.dark||L!==s.lang)){s.m.remove();delete GX[id];s=null}box.classList.add("gl-on");if(s){if(s.ready)gxUpdate(s);return s}
+s={dark:dk,lang:L,ready:false,fb:false,key:null,o};GX[id]=s;const m=new maplibregl.Map({container:o.gl,style:gStyle(),bounds:o.bounds(),fitBoundsOptions:{padding:24},cooperativeGestures:true,attributionControl:{compact:true},locale:gLocale(),minZoom:4.5,maxZoom:14,dragRotate:false,pitchWithRotate:false,touchPitch:false,renderWorldCopies:false});s.m=m;m.touchZoomRotate.disableRotation();m.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");m.addControl(new maplibregl.FullscreenControl({container:box}),"top-right");
+m.on("style.load",()=>gxLayers(s));m.on("error",e=>{if(e&&e.error)console.warn("map:",e.error.message||e.error);if(GX[id]===s&&!s.ready&&!s.fb&&!m.isStyleLoaded()){s.fb=true;m.setStyle(gPlain())}});const t0=setTimeout(()=>{if(GX[id]===s&&!s.ready&&!s.fb){s.fb=true;m.setStyle(gPlain())}},9000);m.once("style.load",()=>clearTimeout(t0));
+const tb=document.getElementById(o.tip);let hl=-2;const clear=()=>{if(hl!==-2&&s.o.cells&&m.getLayer(s.o.cells+"-h"))m.setFilter(s.o.cells+"-h",["==",["id"],-1]);hl=-2};m.on("mousemove",e=>{if(!s.ready)return;const r=o.hover(m,e);if(!r){hide(tb);clear();m.getCanvas().style.cursor="";return}tip(tb,r[0],r[1],e.originalEvent);m.getCanvas().style.cursor=r[2]||"crosshair";const h=r[3]===undefined?-1:r[3];if(h!==hl&&s.o.cells&&m.getLayer(s.o.cells+"-h")){m.setFilter(s.o.cells+"-h",["==",["id"],h]);hl=h}});m.on("mouseout",()=>{hide(tb);clear()});m.on("movestart",()=>hide(tb));if(o.click)m.on("click",e=>{if(s.ready){hide(tb);o.click(m,e)}});return s}
+function gxLayers(s){const m=s.m;const first=gLabels(m);gOutlines(m,first);s.o.layers(m,first);s.ready=true;s.key=null;gxUpdate(s)}
+function gxUpdate(s){const m=s.m;s.o.update(m);if(m.getLayer("dimos-sel"))m.setFilter("dimos-sel",["==",["get","d"],SEL.muni?(muniIdx.get(SEL.muni)??-1):-1]);const key=s.o.key();if(key!==s.key){const f=s.key===null;s.key=key;m.fitBounds(s.o.bounds(),{padding:30,maxZoom:10.5,duration:f?0:700})}}
+function gxRun(id,o,fallback){if(!gOK())return fallback();try{gxMap(id,o)}catch(x){console.warn(x);GM.failed=true;Object.keys(GX).forEach(k=>{try{GX[k].m.remove()}catch(y){}delete GX[k]});document.querySelectorAll(".gl-on").forEach(n=>n.classList.remove("gl-on"));fallback()}}
+const PLANO={box:"pmap",gl:"pgl",tip:"pmapTip",cells:"pc",bounds:gBoundsRegion,key:()=>SEL.region+"|"+PM,
+layers:(m,first)=>{gxAddCells(m,"pc",first,["case",["<",["get","a"],-1],css("--none"),["all",[">",["get","a"],0],["<=",["get","a"],["literal",0]]],css("--s1"),css("--s2")],["get","o"]);gxNumbers(m,"pu");PLANO.sig=null},
+paintK:(m,k)=>{const col=["case",["<",["get","a"],-1],css("--none"),["all",[">",["get","a"],0],["<=",["get","a"],k]],css("--s1"),css("--s2")];m.setPaintProperty("pc-f","fill-color",col);m.setPaintProperty("pc-p","circle-color",col);m.setFilter("pu",["<=",["get","u"],k]);m.setFilter("pu-n",["<=",["get","u"],k])},
+update:m=>{const P=PL();const k=+document.getElementById("kSel").value;const sig=PM+"|"+SEL.region+"|"+L;if(PLANO.sig!==sig){PLANO.sig=sig;const as=pAssign();const dim=SEL.region;gxSetCells(m,"pc",gxCellFC(D.cells.map((c,i)=>{const a=as.get(i);const d=D.dimoi[c[6]];const out=(dim&&!(d&&d.region===dim))||(PM==="p"&&c[8]===-2);return[i,{a:a===undefined?-2:a,o:out?.12:.8}]})));const pfc=gxNumFC(P.units.map(u=>[u.u,u.u,cellLL([u.ix,u.iy])]));m.getSource("pu").setData(pfc);m.getSource("put").setData(pfc)}PLANO.paintK(m,k)},
+hover:(m,e)=>{const P=PL();const k=+document.getElementById("kSel").value;const fs=gxQuery(m,e,["pu","pc-f","pc-p"]);const uf=fs.find(f=>f.layer.id==="pu");if(uf){const bu=P.units.find(u=>u.u===uf.properties.u);if(bu)return["u"+bu.u,`<b>${t("unitC")} ${bu.u}: ${bu.community}</b>`+row(t("muni"),bu.muni)+row(t("reachedC"),fmt(bu.people))+row(t("ptbl")[5],fmt(bu.over65))+row(t("ptbl")[6],fmt(bu.under15)),"default"]}const cf=fs.find(f=>f.layer.id!=="pu");if(!cf)return null;const i=cf.id;const c=D.cells[i];const a=pAssign().get(i);const st=PM==="p"&&c[8]===-2?t("priNot"):a===undefined?already(P.minutes):(a>0&&a<=k?`${t("reachedC")} (${t("unitC").toLowerCase()} ${a})`:t("leftC"));return["c"+i+"_"+k,`<b>${D.communities[c[7]]}</b>`+row(t("muni"),(D.dimoi[c[6]]||{}).name||"")+row(PM==="p"?t("priC"):t("mins"),PM==="p"?(c[8]===-2?"":c[8]<0?t("sea"):fmt(c[8])):(c[2]<0?t("sea"):fmt(c[2])))+row(t("vul"),fmt(c[5]))+row("",st),"crosshair",i]}};
+const WIO={box:"wmap",gl:"wgl",tip:"wmapTip",cells:"wc",bounds:gBoundsRegion,key:()=>SEL.region,
+layers:(m,first)=>{gxAddCells(m,"wc",first,["get","c"],["get","o"]);m.addSource("wh",{type:"geojson",data:EMPTYFC});m.addLayer({id:"wh",type:"fill",source:"wh",paint:{"fill-color":["get","c"],"fill-opacity":.55,"fill-antialias":false}},first);gxNumbers(m,"wp");WIO.hsig=null},
+update:m=>{const taken=WIO.taken||new Set();const bit=wiBit();const dim=SEL.region;const none=css("--none"),blue=css("--s1"),orange=css("--s2");gxSetCells(m,"wc",gxCellFC(D.cells.map((c,i)=>{const d=D.dimoi[c[6]];const out=(dim&&!(d&&d.region===dim))||(WIM==="p"&&c[8]===-2);return[i,{c:taken.has(i)?blue:(wiBey(i,bit)&&c[5]>0?orange:none),o:out?.15:.8}]})));const heat=document.getElementById("wiHeat").checked;const hs=heat?WIM+"|"+WIT+"|"+(isDark()?1:0):"off";if(WIO.hsig!==hs){WIO.hsig=hs;let fc=EMPTYFC;if(heat){const a=wiHeat();const G=D.geo;const P=(i,j)=>{const z=LAEA(G.x0+i*G.m-G.m/2,G.y0-j*G.m+G.m/2);return[Math.round(z[0]*1e5)/1e5,Math.round(z[1]*1e5)/1e5]};const f=[];for(let k=0;k<a.length;k++){if(a[k]<1)continue;let b=0;while(b<WIB.length-1&&a[k]>=WIB[b][1])b++;const c=D.cells[WI.cand[k]];const x0=c[0]-2,y0=c[1]-2;const p=P(x0,y0);f.push({type:"Feature",id:k,properties:{c:css("--q"+(b+1))},geometry:{type:"Polygon",coordinates:[[p,P(x0+5,y0),P(x0+5,y0+5),P(x0,y0+5),p]]}})}fc={type:"FeatureCollection",features:f}}m.getSource("wh").setData(fc)}const wfc=gxNumFC(WIP.map((k,i)=>[i+1,i+1,cellLL(D.cells[WI.cand[k]])]));m.getSource("wp").setData(wfc);m.getSource("wpt").setData(wfc)},
+hover:(m,e)=>{if(!WI)return null;const pf=gxQuery(m,e,["wp"],12)[0];if(pf){const hit=pf.id-1;const c=D.cells[WI.cand[WIP[hit]]];return["p"+hit,`<b>${t("unitC")} ${hit+1}: ${D.communities[c[7]]}</b>`+row(t("muni"),D.dimoi[c[6]]?D.dimoi[c[6]].name:"")+`<div class="row"><span>${t("wiRemove")}</span><span></span></div>`,"pointer"]}const [fx,fy]=llCell(e.lngLat.lng,e.lngLat.lat);const k=wiNear(fx,fy);if(k<0)return["none",t("wiNone"),"default"];const c=D.cells[WI.cand[k]];const x=lab(WIT+"min");const alone=wiHeat()[k];const more=WIP.length?wiCover(k,wiTaken(),null):alone;return["k"+k+"_"+WIP.join(","),`<b>${t("wiHere")}: ${D.communities[c[7]]}</b>`+row(t("muni"),D.dimoi[c[6]]?D.dimoi[c[6]].name:"")+row(t("wiAlone")+` (${L==="el"?"έως":"up to"} ${x})`,fmt(alone))+(WIP.length?row(t("wiMore"),fmt(more)):"")+`<div class="row"><span>${WIP.length>=5?t("wiMax"):t("wiClick")}</span><span></span></div>`,"crosshair",WI.cand[k]]},
+click:(m,e)=>{if(!WI)return;const pf=gxQuery(m,e,["wp"],12)[0];if(pf){WIP.splice(pf.id-1,1);wiUI();return}const [fx,fy]=llCell(e.lngLat.lng,e.lngLat.lat);const k=wiNear(fx,fy);if(k<0||WIP.length>=5||WIP.includes(k))return;if(!WIP.length)document.getElementById("wiHeat").checked=false;WIP.push(k);wiUI()}};
+const DZO={box:"dmap",gl:"dgl",tip:"dmapTip",cells:"dc",bounds:()=>{const S=D.disaster;const s=S.scenarios[DZ];const hit=s.cells.filter(r=>dzStatus(r,S.minutes,S.delay)>0);const set=new Set((hit.length?hit:s.cells).map(r=>r[0]));const b=gBoundsOf((c,i)=>set.has(i));const dx=(b[1][0]-b[0][0])*.25,dy=(b[1][1]-b[0][1])*.25;return[[b[0][0]-dx,b[0][1]-dy],[b[1][0]+dx,b[1][1]+dy]]},key:()=>String(DZ),
+layers:(m,first)=>{gxAddCells(m,"dc",first,["get","c"],["get","o"])},
+update:m=>{const S=D.disaster;const s=S.scenarios[DZ];const col=[css("--none"),s.kind==="fire"?css("--s2"):css("--q2"),s.kind==="fire"?css("--q2"):css("--s2"),css("--q6")];const dim=SEL.region;DZO.row=new Map();gxSetCells(m,"dc",gxCellFC(s.cells.map((r,k)=>{DZO.row.set(r[0],k);const c=D.cells[r[0]];const d=D.dimoi[c[6]];const st=dzStatus(r,S.minutes,S.delay);return[r[0],{c:col[st],o:dim&&d&&d.region!==dim?.2:(st?.85:.45)}]})))},
+hover:(m,e)=>{const S=D.disaster;const s=S.scenarios[DZ];const f=gxQuery(m,e,["dc-f","dc-p"])[0];if(!f)return null;const k=DZO.row.get(f.id);if(k===undefined)return null;const r=s.cells[k];const c=D.cells[r[0]];const d=D.dimoi[c[6]];const mm=v=>v==null?t("dzNoRoad"):fmt(v)+(L==="el"?" λεπτά":" min");return["d"+k+"_"+DZ,`<b>${D.communities[c[7]]}</b>`+row(t("muni"),d?d.name:"")+row(t("vul"),fmt(c[5]))+row(t("dzBefore"),mm(r[1]))+row(dzK(s,"dzAfter","dzAfterF"),r[3]>=50?dzK(s,"dzWater","dzFire"):mm(r[2]))+(r[3]>0?row(dzK(s,"dzShareW","dzShareF"),r[3]+" %"):""),"crosshair",r[0]]}};
 function nrm(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/ς/g,"σ").replace(/\s+/g," ").trim()}
 const GRL={α:"a",β:"v",γ:"g",δ:"d",ε:"e",ζ:"z",η:"i",θ:"th",ι:"i",κ:"k",λ:"l",μ:"m",ν:"n",ξ:"x",ο:"o",π:"p",ρ:"r",σ:"s",τ:"t",υ:"y",φ:"f",χ:"ch",ψ:"ps",ω:"o"};
 function lat(s){return nrm(s).split("").map(ch=>GRL[ch]??ch).join("")}
