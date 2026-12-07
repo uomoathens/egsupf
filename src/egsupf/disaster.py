@@ -41,16 +41,20 @@ def to_lonlat(geom, crs: int = 3035):
     return gpd.GeoSeries([geom], crs=crs).to_crs(4326).iloc[0]
 
 
+DRIVABLE = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "living_street"}
+
+
 def road_segments(pbf: Path, bounds) -> dict:
     import osmium
 
     x0, y0, x1, y1 = bounds
-    a, b, lon1, lat1, lon2, lat2 = [], [], [], [], [], []
+    a, b, lon1, lat1, lon2, lat2, main = [], [], [], [], [], [], []
     for o in osmium.FileProcessor(str(pbf)).with_locations().with_filter(osmium.filter.KeyFilter("highway")):
         if not o.is_way():
             continue
         if o.tags.get("bridge", "no") != "no" or o.tags.get("tunnel", "no") != "no":
             continue
+        drivable = o.tags.get("highway", "") in DRIVABLE
         prev = None
         for n in o.nodes:
             loc = n.location
@@ -67,6 +71,7 @@ def road_segments(pbf: Path, bounds) -> dict:
                     lat1.append(py)
                     lon2.append(x)
                     lat2.append(y)
+                    main.append(drivable)
             prev = (x, y, n.ref)
     return {
         "a": np.asarray(a, dtype=np.int64),
@@ -75,6 +80,7 @@ def road_segments(pbf: Path, bounds) -> dict:
         "lat1": np.asarray(lat1, dtype=float),
         "lon2": np.asarray(lon2, dtype=float),
         "lat2": np.asarray(lat2, dtype=float),
+        "drivable": np.asarray(main, dtype=bool),
     }
 
 
@@ -122,7 +128,9 @@ def closures(cfg: dict, flood_path: Path, pbf: Path, work: Path) -> dict:
         n = write_closures(seg, mask, work / s["key"] / "closed.csv")
         idx = np.flatnonzero(mask)
         length = np.hypot((seg["lon2"][idx] - seg["lon1"][idx]) * np.cos(np.radians(seg["lat1"][idx])), seg["lat2"][idx] - seg["lat1"][idx]) * 111.32
-        order = idx[np.argsort(-length)][:40]
+        good = seg["drivable"][idx] if "drivable" in seg else np.ones(len(idx), dtype=bool)
+        rank = np.lexsort((-length, ~good))
+        order = idx[rank][:40]
         probes = [[int(seg["a"][i]), int(seg["b"][i]), float(seg["lon1"][i]), float(seg["lat1"][i]), float(seg["lon2"][i]), float(seg["lat2"][i])] for i in order]
         (work / s["key"] / "probes.json").write_text(json.dumps(probes), encoding="utf-8")
         out["scenarios"].append({"key": s["key"], "closed_segments": int(mask.sum()), "closed_pairs": n, "closed_km": float(length.sum()), "area_km2": float(geoms[s["key"]].area / 1e6)})

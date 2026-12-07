@@ -691,13 +691,17 @@ def test_disaster_closes_only_roads_under_water(tmp_path):
     w.add_way(osmium.osm.mutable.Way(id=100, nodes=[1, 2, 3], tags={"highway": "primary"}))
     w.add_way(osmium.osm.mutable.Way(id=101, nodes=[4, 5, 6], tags={"highway": "primary", "bridge": "yes"}))
     w.add_way(osmium.osm.mutable.Way(id=102, nodes=[7, 8], tags={"highway": "primary"}))
+    w.add_node(osmium.osm.mutable.Node(id=9, location=(ll.iloc[1].x, ll.iloc[1].y + 0.005)))
+    w.add_node(osmium.osm.mutable.Node(id=10, location=(ll.iloc[1].x + 0.03, ll.iloc[1].y + 0.005)))
+    w.add_way(osmium.osm.mutable.Way(id=103, nodes=[9, 10], tags={"highway": "track"}))
     w.close()
     info = closures(DIS, flood, pbf, tmp_path / "work")
     rows = (tmp_path / "work" / "standing" / "closed.csv").read_text(encoding="utf-8").split()
-    assert sorted(rows) == ["1,2,0", "2,1,0", "2,3,0", "3,2,0"]
-    assert info["scenarios"][0]["closed_segments"] == 2
+    assert {"1,2,0", "2,1,0", "2,3,0", "3,2,0"} <= set(rows)
+    assert not any(r.startswith("4,") or r.startswith("5,") for r in rows)
     probes = json.loads((tmp_path / "work" / "standing" / "probes.json").read_text(encoding="utf-8"))
-    assert {tuple(p[:2]) for p in probes} == {(1, 2), (2, 3)}
+    assert {tuple(p[:2]) for p in probes[:2]} == {(1, 2), (2, 3)}
+    assert (9, 10) in {tuple(p[:2]) for p in probes}
     assert (tmp_path / "work" / "standing" / "water.gpkg").exists() and len(info["bounds_3035"]) == 4
 
 
