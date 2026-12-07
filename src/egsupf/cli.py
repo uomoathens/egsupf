@@ -45,6 +45,23 @@ def main(argv: list[str] | None = None) -> int:
     rg = sub.add_parser("regions", help="write one workbook per region, in Greek, for regional and municipal authorities")
     rg.add_argument("--results", default="results")
     rg.add_argument("--out", default="results/regions")
+    dc = sub.add_parser("disaster-closures", help="download the flood of THRIVE and list every road under water, for each flood definition")
+    dc.add_argument("--config", default="config/greece.toml")
+    dc.add_argument("--pbf", required=True)
+    dc.add_argument("--work", required=True)
+    dr = sub.add_parser("disaster-route", help="check that a flooded network avoids closed roads, then route every square near the water to the nearest open hospital")
+    dr.add_argument("--config", default="config/greece.toml")
+    dr.add_argument("--results", default="results/data")
+    dr.add_argument("--work", required=True)
+    dr.add_argument("--scenario", required=True)
+    dr.add_argument("--service", required=True)
+    dr.add_argument("--base", required=True)
+    da = sub.add_parser("disaster", help="compare every flood definition with the normal network and write results/disaster")
+    da.add_argument("--config", default="config/greece.toml")
+    da.add_argument("--results", default="results/data")
+    da.add_argument("--work", required=True)
+    da.add_argument("--base", required=True)
+    da.add_argument("--out", default="results/disaster")
     s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
     s.add_argument("--results", default="results/data")
     s.add_argument("--out", default="docs/index.html")
@@ -71,6 +88,29 @@ def main(argv: list[str] | None = None) -> int:
 
         conf = load_config(Path(args.config))
         run_plan(Path(args.results), Path(args.out), {**conf.get("plan", {}), "exclude": conf.get("roads", {}).get("exclude")})
+        return 0
+    if args.command in ("disaster-closures", "disaster-route", "disaster"):
+        import json as _json
+
+        from egsupf import disaster as dis
+        from egsupf.data import load_config
+
+        conf = load_config(Path(args.config))
+        cfg = conf["disaster"]
+        exclude = conf.get("roads", {}).get("exclude")
+        work = Path(args.work)
+        if args.command == "disaster-closures":
+            flood = dis.fetch_flood(cfg, work)
+            dis.closures(cfg, flood, Path(args.pbf), work)
+            return 0
+        if args.command == "disaster-route":
+            probes = _json.loads((work / args.scenario / "probes.json").read_text(encoding="utf-8"))
+            check = dis.verify_closure(probes, args.base, args.service)
+            (work / args.scenario / "verify.json").write_text(_json.dumps(check), encoding="utf-8")
+            print(f"disaster {args.scenario}: closure checked on {check['tested']} roads, all avoided", flush=True)
+            dis.route_scenario(Path(args.results), cfg, work, args.scenario, args.service, exclude, int(conf.get("roads", {}).get("batch", 100)))
+            return 0
+        dis.assemble(Path(args.results), Path(args.out), cfg, work, args.base, float(conf.get("plan", {}).get("minutes", 45)), exclude, int(conf.get("roads", {}).get("batch", 100)))
         return 0
     if args.command == "regions":
         from egsupf.regions import run as run_regions

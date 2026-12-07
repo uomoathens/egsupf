@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "egsupf"
-version = "0.7.0"
+version = "0.8.0"
 description = "EGSUPF: Equity-Aware Graph Spatio-Demographic Urban Planning Framework. Companion software to the book City of the Future (Springer) and companion of THRIVE."
 readme = "README.md"
 license = "LicenseRef-All-Rights-Reserved"
@@ -21,7 +21,8 @@ dependencies = ["numpy>=1.24", "scipy>=1.11", "pandas>=2", "openpyxl>=3.1"]
 
 [project.optional-dependencies]
 geo = ["geopandas>=1.0", "pyogrio>=0.9", "shapely>=2", "pyproj>=3.6"]
-dev = ["pytest>=8", "geopandas>=1.0", "pyogrio>=0.9", "shapely>=2", "pyproj>=3.6"]
+disaster = ["osmium>=4.0"]
+dev = ["pytest>=8", "geopandas>=1.0", "pyogrio>=0.9", "shapely>=2", "pyproj>=3.6", "osmium>=4.0"]
 
 [project.scripts]
 egsupf = "egsupf.cli:main"

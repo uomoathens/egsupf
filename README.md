@@ -78,9 +78,17 @@ Version 0.6.0 turns the page into a tool for a decision. A Mayor or a Regional G
 
 The numbers come from the same road times as the plan below: for one inhabited square in every block of about 5 by 5 km that has people beyond reach within 75 km, the routing service computes the time by road, never by ferry, to every such square, and the page keeps every time up to 60 minutes. A click is matched to the nearest of these places. The times travel to the page in one compressed file, `docs/whatif.bin.gz`, and are summed in the browser, so the answer is the same as the one the plan would give.
 
+## Disaster mode: if the water of Storm Daniel came back
+
+Version 0.8.0 asks the question a Civil Protection service faces in the first hours of a flood: who can no longer reach a hospital? The flood comes from [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), which maps the water of Storm Daniel from the Copernicus Emergency Management Service (activation EMSR692) under three definitions: the standing water observed by satellite, that water together with the traces it left, and the maximum water extent of Copernicus.
+
+For each definition the workflow closes, in the routing service, every road segment of OpenStreetMap whose middle or ends lie under water (OSRM traffic update with speed 0; bridges and tunnels stay open), takes out any hospital under water, and checks the closure before it keeps any number: it routes across the longest closed roads, first on the normal network, where the route uses them, then on the flooded one, where it must not. If any closed road is still used, the run stops. It then computes again, for every inhabited square within 40 km of the water, the time by road to the nearest open public general hospital, never by ferry, and counts the older people and children who are in the water, who are cut off from every hospital by road, who are pushed beyond 45 minutes and who are delayed by 10 minutes or more. The results are in `results/disaster`, by municipality and by local community, and on the page, where the dossier of each municipality and region carries them too.
+
+The residents in the water agree with THRIVE (about 34,000 under standing water, 58,000 with the traces and 36,000 under the maximum extent), because both read the same Copernicus maps over the same census grid.
+
 ## A dossier for every municipality and every region
 
-Version 0.7.0 adds a button next to the choice of region and municipality: Dossier of the municipality, or Dossier of the region. It prepares a document of two or three A4 pages, in Greek or in English, that the browser prints or saves as PDF, ready to accompany a request for funding or a decision of the council. It holds:
+Version 0.7.0 added a button next to the choice of region and municipality: Dossier of the municipality, or Dossier of the region. It prepares a document of two or three A4 pages, in Greek or in English, that the browser prints or saves as PDF, ready to accompany a request for funding or a decision of the council. It holds:
 
 1. the problem in numbers: residents (ELSTAT 2021), older people and children, how many live beyond 45 minutes of a public general hospital, how many need a sea crossing, the rank of the municipality among the 333 of Greece and whether it is a priority;
 2. a map of the area, coloured by travel time, with the units of the plan and the units the user tested on the page;

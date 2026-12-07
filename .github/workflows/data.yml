@@ -10,6 +10,7 @@ on:
       - src/egsupf/access.py
       - src/egsupf/roads.py
       - src/egsupf/plan.py
+      - src/egsupf/disaster.py
       - .github/workflows/data.yml
 
 permissions:
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -87,8 +88,45 @@ jobs:
           set -e
           cat results/plan/last-run.log
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Disaster mode, roads under the water of Storm Daniel
+        id: disaster
+        if: steps.plan.outputs.code == '0'
+        run: |
+          mkdir -p results/disaster
+          set +e
+          (
+            set -e
+            pip install -e ".[geo,disaster]"
+            W="$RUNNER_TEMP/disaster"
+            egsupf disaster-closures --config config/greece.toml --pbf "$RUNNER_TEMP/osrm/greece.osm.pbf" --work "$W"
+            port=5001
+            while read -r key; do
+              [ -z "$key" ] && continue
+              mkdir -p "$W/$key/net"
+              cp "$RUNNER_TEMP"/osrm/greece.osrm* "$W/$key/net/"
+              cp "$W/$key/closed.csv" "$W/$key/net/closed.csv"
+              docker run --rm -v "$W/$key/net:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/greece.osrm --segment-speed-file /data/closed.csv
+              docker run -d --name "osrm-$key" -p "$port:5000" -v "$W/$key/net:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 1000 /data/greece.osrm
+              for i in $(seq 1 60); do
+                if curl -fs "http://localhost:$port/nearest/v1/driving/22.400000,39.600000" > /dev/null; then break; fi
+                sleep 5
+              done
+              egsupf disaster-route --config config/greece.toml --results results/data --work "$W" --scenario "$key" --service "http://localhost:$port" --base "$EGSUPF_OSRM"
+              docker rm -f "osrm-$key"
+              rm -rf "$W/$key/net"
+              port=$((port + 1))
+            done < "$W/scenarios.txt"
+            egsupf disaster --config config/greece.toml --results results/data --work "$W" --base "$EGSUPF_OSRM" --out results/disaster
+          ) > "$RUNNER_TEMP/disaster.log" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/disaster.log"
+          cp "$RUNNER_TEMP/disaster.log" results/disaster/last-run.log
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: Commit results only when the road network, the data and the plan all succeeded
         if: steps.step.outputs.code == '0' && steps.plan.outputs.code == '0'
+        env:
+          DISASTER_OK: ${{ steps.disaster.outputs.code == '0' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -96,6 +134,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           cp -r results/data "$RUNNER_TEMP/out/data"
           if [ -d results/plan ]; then cp -r results/plan "$RUNNER_TEMP/out/plan"; fi
+          if [ "$DISASTER_OK" = "true" ]; then cp -r results/disaster "$RUNNER_TEMP/out/disaster"; fi
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin main
             git reset --hard origin/main
@@ -103,6 +142,7 @@ jobs:
             mkdir -p results
             cp -r "$RUNNER_TEMP/out/data" results/data
             if [ -d "$RUNNER_TEMP/out/plan" ]; then rm -rf results/plan; cp -r "$RUNNER_TEMP/out/plan" results/plan; fi
+            if [ -d "$RUNNER_TEMP/out/disaster" ]; then rm -rf results/disaster; cp -r "$RUNNER_TEMP/out/disaster" results/disaster; fi
             git add -A results
             if git diff --cached --quiet; then
               echo "No change in results"
@@ -120,4 +160,9 @@ jobs:
         if: always() && (steps.step.outputs.code != '0' || steps.plan.outputs.code != '0')
         run: |
           echo "Nothing was committed; the results already published stay as they were."
+          exit 1
+      - name: Report a failure of the disaster mode, after the other results were published
+        if: steps.plan.outputs.code == '0' && steps.disaster.outputs.code != '0'
+        run: |
+          echo "The disaster mode failed; the data and the plan were published, the previous disaster results stay as they were."
           exit 1

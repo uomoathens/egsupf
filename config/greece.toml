@@ -89,3 +89,30 @@ name = "Residents aged 65 and over, 2021 census"
 official = 2388507
 tolerance = 0.02
 source = "ELSTAT, Results of the 2021 Population and Housing Census (persons aged 65 and over)"
+
+[disaster]
+name = "THRIVE Phase 1, flood extent of Storm Daniel from Copernicus EMS EMSR692"
+url = "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg"
+event = "Storm Daniel, Thessaly, September 2023"
+study_km = 40
+delay_min = 10
+
+[[disaster.scenarios]]
+key = "standing"
+layer = "observed-by-class"
+classes = ["Flooded area"]
+name = "Observed standing water"
+name_el = "Νερό που παρατηρήθηκε"
+
+[[disaster.scenarios]]
+key = "observed"
+layer = "observed-by-class"
+classes = ["Flooded area", "Flood trace"]
+name = "Observed water and flood traces"
+name_el = "Νερό και ίχνη πλημμύρας"
+
+[[disaster.scenarios]]
+key = "maximum"
+layer = "cems-maximum-water-extent"
+name = "Copernicus maximum water extent"
+name_el = "Μέγιστη έκταση νερού του Copernicus"

@@ -596,3 +596,129 @@ def test_coverage_tests_every_candidate():
     times = coverage_times(ll, dll, cand_xy, dem_xy, np.zeros(7, int), np.zeros(7, int), 1.5, 10, "http://x", group=2, chunk=3, get=get, exclude="ferry")
     assert [sorted(idx.tolist()) for idx, _ in times] == [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 6]]
     assert [m.tolist() for _, m in times][0] == [1, 2]
+
+
+def _flood_file(path):
+    from shapely.geometry import box as b
+
+    obs = gpd.GeoDataFrame({"flood_class": ["Flooded area", "Flood trace"]}, geometry=[b(X0 + 10000, Y0 - 5000, X0 + 12000, Y0 + 15000), b(X0 + 12000, Y0 - 5000, X0 + 13000, Y0 + 15000)], crs=3035)
+    obs.to_file(path, layer="observed-by-class", driver="GPKG")
+    gpd.GeoDataFrame(geometry=[b(X0 + 10000, Y0 - 5000, X0 + 13000, Y0 + 15000)], crs=3035).to_file(path, layer="cems-maximum-water-extent", driver="GPKG")
+
+
+DIS = {
+    "study_km": 40,
+    "delay_min": 10,
+    "scenarios": [
+        {"key": "standing", "layer": "observed-by-class", "classes": ["Flooded area"], "name": "Observed standing water", "name_el": "Νερό"},
+        {"key": "observed", "layer": "observed-by-class", "classes": ["Flooded area", "Flood trace"], "name": "Observed water and traces", "name_el": "Νερό και ίχνη"},
+        {"key": "maximum", "layer": "cems-maximum-water-extent", "name": "Maximum", "name_el": "Μέγιστο"},
+    ],
+}
+
+
+def _band_get(x_lo, x_hi):
+    import urllib.parse
+
+    def get(url):
+        r = fake_osrm(url)
+        if "/table/" not in url:
+            return r
+        path, query = url.split("?", 1)
+        coords = [tuple(map(float, c.split(","))) for c in path.split("/table/v1/driving/")[1].split(";")]
+        q = urllib.parse.parse_qs(query)
+        src = [int(i) for i in q["sources"][0].split(";")]
+        dst = [int(i) for i in q["destinations"][0].split(";")]
+        pts = gpd.GeoSeries(gpd.points_from_xy([c[0] for c in coords], [c[1] for c in coords]), crs=4326).to_crs(3035)
+        for a, i in enumerate(src):
+            for b2, j in enumerate(dst):
+                lo, hi = sorted([pts.iloc[i].x, pts.iloc[j].x])
+                if hi >= x_lo and lo <= x_hi:
+                    r["durations"][a][b2] = None
+        return r
+
+    return get
+
+
+def test_disaster_counts_who_is_cut_off(routed, tmp_path):
+    from egsupf.disaster import assemble, route_scenario
+
+    summary, out = routed
+    flood = tmp_path / "flood.gpkg"
+    _flood_file(flood)
+    work = tmp_path / "work"
+    bands = {"standing": (X0 + 10000, X0 + 12000), "observed": (X0 + 10000, X0 + 13000), "maximum": (X0 + 10000, X0 + 13000)}
+    from egsupf.disaster import scenario_geometry
+
+    info = {"bounds_3035": [X0 + 10000, Y0 - 5000, X0 + 13000, Y0 + 15000], "scenarios": []}
+    for s in DIS["scenarios"]:
+        (work / s["key"]).mkdir(parents=True, exist_ok=True)
+        gpd.GeoDataFrame(geometry=[scenario_geometry(flood, s)], crs=3035).to_file(work / s["key"] / "water.gpkg", driver="GPKG")
+        info["scenarios"].append({"key": s["key"], "closed_segments": 3, "closed_pairs": 6, "closed_km": 1.5, "area_km2": 40.0})
+    (work / "closures.json").write_text(json.dumps(info), encoding="utf-8")
+    for s in DIS["scenarios"]:
+        route_scenario(out, DIS, work, s["key"], "http://scen", "ferry", 7, _band_get(*bands[s["key"]]))
+    res = assemble(out, tmp_path / "disaster", DIS, work, "http://osrm.test", 20, "ferry", 7, fake_osrm)
+    cells = gpd.read_file(out / "cells.gpkg")
+    main = cells["lau_id"].str[:4] != "0201"
+    cx = cells.geometry.centroid.x
+    for s in res["scenarios"]:
+        lo, hi = bands[s["key"]]
+        expected = cells.loc[main & (cx >= hi), "vulnerable"].sum()
+        assert s["vulnerable_cut_off"] == pytest.approx(expected)
+        assert s["vulnerable_in_water"] > 0
+    st = res["scenarios"][0]
+    inside = cells.loc[main & (cx > X0 + 10000) & (cx < X0 + 12000), "vulnerable"].sum()
+    assert st["vulnerable_in_water"] == pytest.approx(inside)
+    assert (tmp_path / "disaster" / "egsupf-disaster.xlsx").exists()
+    rep = (tmp_path / "disaster" / "report.md").read_text(encoding="utf-8")
+    assert chr(8211) not in rep and chr(8212) not in rep
+    assert len(res["cells"]) == len(np.load(work / "standing.npz")["cells"])
+
+
+def test_disaster_closes_only_roads_under_water(tmp_path):
+    import osmium
+
+    from egsupf.disaster import closures
+
+    flood = tmp_path / "flood.gpkg"
+    _flood_file(flood)
+    ll = gpd.GeoSeries(gpd.points_from_xy([X0 + 9000, X0 + 11000, X0 + 14000, X0 + 9000, X0 + 11000, X0 + 14000, X0 + 30000, X0 + 31000], [Y0 + 500] * 3 + [Y0 + 2500] * 3 + [Y0 + 500] * 2), crs=3035).to_crs(4326)
+    pbf = tmp_path / "t.osm.pbf"
+    w = osmium.SimpleWriter(str(pbf), overwrite=True)
+    for i, p in enumerate(ll, start=1):
+        w.add_node(osmium.osm.mutable.Node(id=i, location=(p.x, p.y)))
+    w.add_way(osmium.osm.mutable.Way(id=100, nodes=[1, 2, 3], tags={"highway": "primary"}))
+    w.add_way(osmium.osm.mutable.Way(id=101, nodes=[4, 5, 6], tags={"highway": "primary", "bridge": "yes"}))
+    w.add_way(osmium.osm.mutable.Way(id=102, nodes=[7, 8], tags={"highway": "primary"}))
+    w.close()
+    info = closures(DIS, flood, pbf, tmp_path / "work")
+    rows = (tmp_path / "work" / "standing" / "closed.csv").read_text(encoding="utf-8").split()
+    assert sorted(rows) == ["1,2,0", "2,1,0", "2,3,0", "3,2,0"]
+    assert info["scenarios"][0]["closed_segments"] == 2
+    probes = json.loads((tmp_path / "work" / "standing" / "probes.json").read_text(encoding="utf-8"))
+    assert {tuple(p[:2]) for p in probes} == {(1, 2), (2, 3)}
+    assert (tmp_path / "work" / "standing" / "water.gpkg").exists() and len(info["bounds_3035"]) == 4
+
+
+def test_disaster_refuses_a_network_that_ignores_the_closure():
+    from egsupf.disaster import verify_closure
+
+    probes = [[1, 2, 22.0, 39.5, 22.01, 39.5]]
+
+    def base(url):
+        return {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 1, 2, 8]}}]}]}
+
+    def closed(url):
+        if url.startswith("http://scen"):
+            return {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 1, 5, 2, 8]}}]}]}
+        return base(url)
+
+    def open_(url):
+        return base(url)
+
+    assert verify_closure(probes, "http://base", "http://scen", closed) == {"tested": 1, "avoided": 1}
+    with pytest.raises(RuntimeError, match="still uses"):
+        verify_closure(probes, "http://base", "http://scen", open_)
+    with pytest.raises(RuntimeError, match="could not be checked"):
+        verify_closure(probes, "http://base", "http://scen", lambda u: {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 8]}}]}]})
