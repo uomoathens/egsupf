@@ -1233,3 +1233,19 @@ def test_surgery_moves_to_its_village_on_the_map_only_when_unique():
     assert refine(placed, places, cells=other).loc[0, "osm"] == ""
     same = other.assign(dimos_code="6702")
     assert refine(placed, places, cells=same).loc[0, "osm"] == "n1"
+
+
+def test_square_on_a_border_is_shared_by_area():
+    from egsupf.data import split_by_boundary, weighted_cells
+
+    cells = gpd.GeoDataFrame({"population": [100.0, 40.0], "over65": [20.0, 8.0], "under15": [10.0, 4.0], "age15to64": [70.0, 28.0], "employed": [30.0, 10.0], "vulnerable": [30.0, 12.0], "underserved_45min": [30.0, 0.0], "drive_min_hospital": [50.0, 10.0], "lau_id": ["01010101", "01010102"], "dimos_code": ["0101", "0101"]}, geometry=[box(0, 0, 1000, 1000), box(5000, 0, 6000, 1000)], crs=3035)
+    units = gpd.GeoDataFrame({"code": ["0101", "0102"]}, geometry=[box(-500, -500, 750, 1500), box(750, -500, 7000, 1500)], crs=3035)
+    pieces = split_by_boundary(cells, units)
+    first = pieces[pieces["cid"] == 0].set_index("code")["w"]
+    assert first["0101"] == pytest.approx(0.75) and first["0102"] == pytest.approx(0.25)
+    assert pieces[pieces["cid"] == 1]["code"].tolist() == ["0102"]
+    w = weighted_cells(cells, pieces)
+    tot = w.groupby("dimos_code")[["population", "vulnerable", "underserved_45min"]].sum()
+    assert tot.loc["0101", "population"] == pytest.approx(75.0) and tot.loc["0102", "population"] == pytest.approx(65.0)
+    assert tot["population"].sum() == pytest.approx(140.0) and tot.loc["0102", "underserved_45min"] == pytest.approx(7.5)
+    assert w["drive_min_hospital"].tolist().count(50.0) == 2

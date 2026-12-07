@@ -348,6 +348,37 @@ def dimos_of_cells(cells) -> pd.Series:
     return code.fillna(prefix).astype(str).str.zfill(4)
 
 
+SPLIT = ("population", "over65", "under15", "age15to64", "employed", "vulnerable")
+
+
+def split_by_boundary(cells, units, smallest: float = 0.01) -> pd.DataFrame:
+    import geopandas as gpd
+
+    g = gpd.GeoDataFrame({"cid": np.arange(len(cells))}, geometry=list(cells.geometry), crs=cells.crs)
+    ov = gpd.overlay(g, units[["code", "geometry"]].to_crs(cells.crs), how="intersection", keep_geom_type=True)
+    ov["a"] = ov.geometry.area
+    ov = ov.groupby(["cid", "code"], as_index=False)["a"].sum()
+    ov["w"] = ov["a"] / ov.groupby("cid")["a"].transform("sum")
+    ov = ov[ov["w"] >= smallest].copy()
+    ov["w"] = ov["w"] / ov.groupby("cid")["w"].transform("sum")
+    rest = np.setdiff1d(np.arange(len(cells)), ov["cid"].to_numpy())
+    own = pd.DataFrame({"cid": rest, "code": dimos_of_cells(cells).to_numpy()[rest], "w": 1.0})
+    out = pd.concat([ov[["cid", "code", "w"]], own], ignore_index=True)
+    out["code"] = out["code"].astype(str).str.zfill(4)
+    return out.sort_values(["cid", "w"], ascending=[True, False]).reset_index(drop=True)
+
+
+def weighted_cells(cells, pieces: pd.DataFrame) -> pd.DataFrame:
+    base = pd.DataFrame(cells.drop(columns="geometry") if "geometry" in cells.columns else cells)
+    df = base.iloc[pieces["cid"].to_numpy()].reset_index(drop=True)
+    w = pieces["w"].to_numpy()
+    df["dimos_code"] = pieces["code"].to_numpy()
+    df["share_of_square"] = w
+    for c in [c for c in df.columns if c in SPLIT or c.startswith("underserved_")]:
+        df[c] = df[c].astype(float) * w
+    return df
+
+
 def dimos_of_communities(cells) -> dict:
     w = cells["population"] if "population" in cells.columns else pd.Series(1.0, index=cells.index)
     f = pd.DataFrame({"lau_id": cells["lau_id"].astype(str).to_numpy(), "dimos_code": dimos_of_cells(cells).to_numpy(), "w": w.fillna(0).to_numpy()})
@@ -591,6 +622,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         cells["lau_id"] = _attach(pts, units, ["lau_id"], 3000)["lau_id"].to_numpy()
         cells["dimos_code"] = cells["lau_id"].astype(str).str[:4]
         bc = cfg.get("boundaries")
+        eu_split = None
         if bc:
             from egsupf.boundaries import elstat_units
 
@@ -601,6 +633,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             moved = int((cells["dimos_code"] != cells["lau_id"].astype(str).str[:4]).sum())
             preflight.append({"check": "municipality of every square from the official boundaries of ELSTAT", "ok": bool(got.all()), "error": None if got.all() else f"{int((~got).sum())} squares outside every boundary kept the code of their community"})
             print(f"municipalities: {int(got.sum())} squares placed in the official boundaries of ELSTAT, {int((~got).sum())} not, {moved} differ from the code of their community", flush=True)
+            eu_split = eu
         cells["landmass_id"] = _attach(pts, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-1).astype(int).to_numpy()
         print(f"Greek populated cells: {len(cells)} (foreign cells dropped {dropped_foreign}, unplaced {dropped_none})", flush=True)
 
@@ -836,7 +869,13 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             preflight.append({"check": "ELSTAT names of municipalities and regions", "ok": False, "error": str(exc)})
         top_share = float(acc["top_share"])
         communities = community_table(cells, units, families, top_share)
-        dimoi = dimos_table(cells, communities, families, top_share)
+        dcells = cells
+        if eu_split is not None:
+            pieces = split_by_boundary(cells, eu_split)
+            dcells = weighted_cells(cells, pieces)
+            shared = int((pieces.groupby("cid").size() > 1).sum())
+            print(f"municipalities: {shared} squares shared between municipalities by the area that lies in each", flush=True)
+        dimoi = dimos_table(dcells, communities, families, top_share)
         if admin is not None:
             dimoi = admin.merge(dimoi, on="dimos_code", how="right")
             dimoi["municipality"] = dimoi["municipality"].fillna(dimoi["largest_community"])
@@ -851,10 +890,10 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         if primary["used"]:
             pt = primary["minutes"]
             col = f"underserved_primary_{pt}min"
-            for frame, key in ((dimoi, "dimos_code"), (regions_t, "region")):
-                g = cells.groupby(key)
-                ok = cells["primary_checked"] & np.isfinite(cells["drive_min_primary"].fillna(np.inf))
-                mean = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_primary"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
+            for frame, key, src_cells in ((dimoi, "dimos_code", dcells), (regions_t, "region", cells)):
+                g = src_cells.groupby(key)
+                ok = src_cells["primary_checked"] & np.isfinite(src_cells["drive_min_primary"].fillna(np.inf))
+                mean = (src_cells.loc[ok, "population"] * src_cells.loc[ok, "drive_min_primary"]).groupby(src_cells.loc[ok, key]).sum() / src_cells[ok].groupby(key)["population"].sum()
                 allc = g["primary_checked"].all()
                 frame["primary_checked"] = frame[key].map(allc).fillna(False).astype(bool)
                 frame["mean_minutes_to_primary_care"] = frame[key].map(mean).where(frame["primary_checked"])
@@ -863,10 +902,10 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         if care["used"]:
             ct = care["minutes"]
             col = f"underserved_care_{ct}min"
-            for frame, key in ((dimoi, "dimos_code"), (regions_t, "region")):
-                g = cells.groupby(key)
-                ok = np.isfinite(cells["drive_min_care"].astype(float))
-                mean = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_care"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
+            for frame, key, src_cells in ((dimoi, "dimos_code", dcells), (regions_t, "region", cells)):
+                g = src_cells.groupby(key)
+                ok = np.isfinite(src_cells["drive_min_care"].astype(float))
+                mean = (src_cells.loc[ok, "population"] * src_cells.loc[ok, "drive_min_care"]).groupby(src_cells.loc[ok, key]).sum() / src_cells[ok].groupby(key)["population"].sum()
                 frame["mean_minutes_to_care"] = frame[key].map(mean)
                 frame[col] = frame[key].map(g[col].sum())
                 frame[f"share_{col}"] = (frame[col] / frame["vulnerable"]).where(frame["vulnerable"] > 0)
