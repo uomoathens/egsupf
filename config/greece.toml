@@ -130,6 +130,20 @@ sources = [
   "https://www.7ype.gov.gr/ky/",
 ]
 
+[surgeries]
+name = "Ministry of Health, public primary health care units: regional surgeries (Περιφερειακά Ιατρεία), list of 11 May 2022, matched to the settlements and communities of the 2021 census of ELSTAT"
+copy = "data/reference/regional-surgeries-official.xlsx"
+url = "https://www.moh.gov.gr/articles/health/dieythynsh-prwtobathmias-frontidas-ygeias/monades-p-f-y-dhmosioy-tomea-tmhma-a/10450-dhmosies-domes-prwtobathmias-frontidas-ygeias-perifereiaka-iatreia-p-i"
+pages = [
+  "https://www.moh.gov.gr/articles/health/dieythynsh-prwtobathmias-frontidas-ygeias/monades-p-f-y-dhmosioy-tomea-tmhma-a/10450-dhmosies-domes-prwtobathmias-frontidas-ygeias-perifereiaka-iatreia-p-i",
+  "https://github.com/uomoathens/egsupf/blob/main/data/reference/moh-pi.pdf",
+]
+sha256 = "252e3d4ab5215c330fbc671f682202e7a461a515e478fa31214f4563325ee800"
+minutes = 20
+share = 0.85
+elstat_count = 1430
+elstat_source = "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025)"
+
 [primary.elstat.EL30]
 name = "Attiki"
 name_el = "Αττική"

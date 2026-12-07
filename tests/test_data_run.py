@@ -1133,3 +1133,73 @@ source = "test"
     data = build_data(tmp_path / "out2")
     i0201 = [d["code"] for d in data["dimoi"]].index("0201")
     assert sum(c[4] for c in data["cells"] if c[6] == i0201) == round(cells.loc[big, "population"].sum())
+
+
+def test_regional_surgeries_bring_care_nearer(result, tmp_path):
+    import hashlib
+
+    summary, out = result
+    ref = out.parent / "data" / "reference"
+    ref.mkdir(parents=True, exist_ok=True)
+    book = ref / "surgeries.xlsx"
+    rows = [
+        {"ype": 5, "name": "Π.Ι. Β", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "0101", "municipality": "ΔΗΜΟΣ Α", "community": "Β", "settlement": "Β", "matched_by": "community of ELSTAT", "placed": True, "note": ""},
+        {"ype": 5, "name": "Π.Ι. Ζ", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "0101", "municipality": "ΔΗΜΟΣ Α", "community": "Ζωής", "settlement": "Ζωή", "matched_by": "community of ELSTAT", "placed": True, "note": ""},
+        {"ype": 5, "name": "Π.Ι. Ω", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "", "municipality": "", "community": "", "settlement": "", "matched_by": "", "placed": False, "note": "no ELSTAT settlement or community of this name in the regional unit"},
+    ]
+    pd.DataFrame(rows).to_excel(book, sheet_name="surgeries", index=False)
+    digest = hashlib.sha256(book.read_bytes()).hexdigest()
+    extra = f"""
+[surgeries]
+name = "test surgeries"
+copy = "data/reference/surgeries.xlsx"
+url = "https://t/moh"
+sha256 = "{digest}"
+minutes = 5
+share = 0.3
+"""
+    cfgdir = out.parent / "cfg"
+    cfgdir.mkdir(exist_ok=True)
+    cfg = cfgdir / "config_surgeries.toml"
+    cfg.write_text((out.parent / "config.toml").read_text(encoding="utf-8") + extra, encoding="utf-8")
+    files = {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+        "https://t/admin.xlsx": out.parent / "admin.xlsx",
+    }
+    s = run(cfg, tmp_path / "out8", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    c = s["care"]
+    assert c["used"] and c["listed"] == 3 and c["placed"] == 1 and c["minutes"] == 5
+    cells = gpd.read_file(tmp_path / "out8" / "cells.gpkg")
+    fin = np.isfinite(cells["drive_min_hospital"].astype(float))
+    assert (cells.loc[fin, "drive_min_care"] <= cells.loc[fin, "drive_min_hospital"] + 1e-6).all()
+    b = cells["lau_id"].astype(str) == "01010102"
+    top = cells[b].sort_values("drive_min_care").iloc[0]
+    assert top["population"] == cells.loc[b, "population"].max()
+    assert top["drive_min_care"] < 1e-6 and top["care_nearest"] == "Π.Ι. Β" and top["care_nearest_kind"] == "regional surgery"
+    wb = pd.ExcelFile(tmp_path / "out8" / "egsupf-data.xlsx")
+    assert {"Regional surgeries", "Regional surgeries check"} <= set(wb.sheet_names)
+    placed = pd.read_excel(wb, sheet_name="Regional surgeries").set_index("name")
+    assert bool(placed.loc["Π.Ι. Β", "placed"]) and not bool(placed.loc["Π.Ι. Ζ", "placed"])
+    assert placed.loc["Π.Ι. Ζ", "note"] == "its community has no inhabited 1 km square of its own on the census grid"
+    dim = pd.read_excel(wb, sheet_name="Municipalities", dtype={"dimos_code": str}).set_index("dimos_code")
+    assert dim.loc["0101", "mean_minutes_to_care"] <= dim.loc["0101", "mean_km_to_hospital"] * 10
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace("share = 0.3", "share = 0.9"), encoding="utf-8")
+    s2 = run(cfg, tmp_path / "out9", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    assert not s2["care"]["used"] and s2["care"]["placed"] == 1
+    assert "drive_min_care" not in gpd.read_file(tmp_path / "out9" / "cells.gpkg").columns
+
+
+def test_surgery_names_match_across_spelling():
+    from egsupf.surgeries import same_name
+
+    assert same_name("Αναβύσσου", "Κοινότητα Αναβύσσου".split(" ", 1)[1])
+    assert same_name("Άγ. Νικολάου", "Αγίου Νικολάου")
+    assert same_name("Πτολεμαΐδος", "ΠΤΟΛΕΜΑΪΔΑΣ")
+    assert not same_name("Λουτροπόλεως Μεθάνων", "Λουτροπόλεως Θερμής")
+    assert not same_name("Αγίου Νικολάου", "Νικολάου")

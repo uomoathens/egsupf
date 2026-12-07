@@ -727,6 +727,59 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             }
             print(f"health centres: {len(cen)} in all ({int((cen['source'] == 'official list').sum())} from the official lists), {len(use)} used in {len(accepted)} of {len(table)} regions", flush=True)
 
+        care = {"used": False}
+        surgeries_out = None
+        if road["used"] and cfg.get("surgeries"):
+            from egsupf.surgeries import coverage, load as load_surgeries, place as place_surgeries
+
+            sc = cfg["surgeries"]
+            spath = src.local("surgeries", sc["name"], config_path.resolve().parent.parent / sc["copy"], sc["sha256"], sc["url"], list(sc.get("pages", [sc["url"]])))
+            listed = load_surgeries(spath)
+            names = dict(zip(units["lau_id"].astype(str), units["lau_name"].astype(str)))
+            placed = place_surgeries(listed, cells.assign(dimos_code=dimos_of_cells(cells)), names)
+            got = placed["placed"].to_numpy()
+            pos = placed.loc[got, "cell"].astype(int).to_numpy()
+            placed["lon"] = np.nan
+            placed["lat"] = np.nan
+            placed.loc[got, "lon"] = cell_ll[pos, 0]
+            placed.loc[got, "lat"] = cell_ll[pos, 1]
+            share = float(got.mean()) if len(placed) else 0.0
+            cov = coverage(placed)
+            need = float(sc.get("share", 0.85))
+            surgeries_out = (placed.drop(columns=["cell", "x", "y"]), cov)
+            print(f"regional surgeries: {int(got.sum())} of {len(placed)} placed ({share * 100:.1f} %), needed {need * 100:.0f} %", flush=True)
+            if share >= need:
+                cen_use = use if primary["used"] else pd.DataFrame(columns=["name", "lon", "lat"])
+                dest = np.vstack([hosp_ll, cen_use[["lon", "lat"]].to_numpy(dtype=float).reshape(-1, 2), cell_ll[pos]])
+                hname = hosp["hospital_name"].astype(str).tolist() if "hospital_name" in hosp.columns else [""] * len(hosp_ll)
+                cnames = np.array(hname + cen_use["name"].astype(str).tolist() + placed.loc[got, "name"].astype(str).tolist(), dtype=object)
+                ckind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(cen_use) + ["regional surgery"] * int(got.sum()), dtype=object)
+                mc_, nc_, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), nearest=True)
+                ct = int(sc.get("minutes", 20))
+                cells["drive_min_care"] = mc_
+                okn = nc_ >= 0
+                cells["care_nearest"] = np.where(okn, cnames[np.clip(nc_, 0, None)], "")
+                cells["care_nearest_kind"] = np.where(okn, ckind[np.clip(nc_, 0, None)], "")
+                cells[f"underserved_care_{ct}min"] = np.where(~np.isfinite(mc_) | (mc_ > ct), cells["vulnerable"], 0.0)
+                care = {
+                    "used": True,
+                    "minutes": ct,
+                    "listed": int(len(placed)),
+                    "placed": int(got.sum()),
+                    "share_placed": share,
+                    "share_needed": need,
+                    "health_centres": int(len(cen_use)),
+                    "hospitals": int(len(hosp_ll)),
+                    "coverage": cov.to_dict(orient="records"),
+                    "underserved": float(cells[f"underserved_care_{ct}min"].sum()),
+                    "source": sc["name"],
+                    "url": sc["url"],
+                    "elstat_count": sc.get("elstat_count"),
+                    "elstat_source": sc.get("elstat_source"),
+                }
+            else:
+                care = {"used": False, "listed": int(len(placed)), "placed": int(got.sum()), "share_placed": share, "share_needed": need}
+
         wildfire_years = []
         try:
             wf, wildfire_years = wildfire_by_region(src.get("thrive_wildfire", cfg["thrive"]["name"] + ", Phase 3 wildfires", cfg["thrive"]["wildfire_url"], ".xlsx"), cfg["thrive"]["wildfire_sheet"])
@@ -797,6 +850,16 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 frame["mean_minutes_to_primary_care"] = frame[key].map(mean).where(frame["primary_checked"])
                 frame[col] = frame[key].map(g[col].sum(min_count=1)).where(frame["primary_checked"])
                 frame[f"share_{col}"] = (frame[col] / frame["vulnerable"]).where(frame["primary_checked"] & (frame["vulnerable"] > 0))
+        if care["used"]:
+            ct = care["minutes"]
+            col = f"underserved_care_{ct}min"
+            for frame, key in ((dimoi, "dimos_code"), (regions_t, "region")):
+                g = cells.groupby(key)
+                ok = np.isfinite(cells["drive_min_care"].astype(float))
+                mean = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_care"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
+                frame["mean_minutes_to_care"] = frame[key].map(mean)
+                frame[col] = frame[key].map(g[col].sum())
+                frame[f"share_{col}"] = (frame[col] / frame["vulnerable"]).where(frame["vulnerable"] > 0)
         check = checks(cells, cfg)
         mc = cfg.get("municipality_check")
         if mc and admin is not None and "elstat_population" in dimoi.columns:
@@ -859,11 +922,12 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             "robust_priority_communities": int(communities[f"robust_priority_{family}"].sum()),
             "checks_passed": all(c["within_tolerance"] for c in check),
             "primary": primary,
+            "care": care,
             "preflight": preflight,
         }
 
         geo = cells.copy()
-        for c in ("dist_hospital_km", "drive_min_hospital", "drive_min_primary"):
+        for c in ("dist_hospital_km", "drive_min_hospital", "drive_min_primary", "drive_min_care"):
             if c in geo:
                 geo[c] = geo[c].where(np.isfinite(geo[c]))
         gpd.GeoDataFrame(geo, geometry="geometry", crs=crs).to_file(out_dir / "cells.gpkg", layer="cells", driver="GPKG")
@@ -878,6 +942,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             if centres_out is not None:
                 centres_out[0].to_excel(xw, sheet_name="Health centres", index=False)
                 centres_out[1].to_excel(xw, sheet_name="Health centres check", index=False)
+            if surgeries_out is not None:
+                surgeries_out[0].to_excel(xw, sheet_name="Regional surgeries", index=False)
+                surgeries_out[1].to_excel(xw, sheet_name="Regional surgeries check", index=False)
             pd.DataFrame(src.items).to_excel(xw, sheet_name="Sources", index=False)
         (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
         (out_dir / "sources.json").write_text(json.dumps({"retrieved": src.items, "grid": ginfo, "grid_columns": all_cols}, ensure_ascii=False, indent=2), encoding="utf-8")

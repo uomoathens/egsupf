@@ -14,6 +14,7 @@ on:
       - src/egsupf/plan.py
       - src/egsupf/disaster.py
       - src/egsupf/primary.py
+      - src/egsupf/surgeries.py
       - src/egsupf/boundaries.py
       - data/reference/**
       - .github/workflows/data.yml
