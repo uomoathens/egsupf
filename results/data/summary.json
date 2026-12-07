@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.5.0",
-  "generated_at": "2026-12-05T14:43:40+00:00",
+  "egsupf_version": "0.6.0",
+  "generated_at": "2026-12-07T10:03:11+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -20,8 +20,11 @@
   "dimoi": 333,
   "regions": 13,
   "admin": {
-    "used": false,
-    "error": "could not download https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx: HTTP Error 403: Forbidden"
+    "used": true,
+    "municipalities_in_file": 333,
+    "codes_in_grid": 333,
+    "codes_matched": 333,
+    "codes_unmatched": []
   },
   "landmasses": 506,
   "join_land_m": 250.0,
@@ -57,8 +60,12 @@
   "schools_used_in_ranking": false,
   "roads": {
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
-    "used": false,
-    "error": "no routing service in this run"
+    "used": true,
+    "file": "greece-261206.osm.pbf",
+    "retrieved_at": "2026-12-07T09:56:47+00:00",
+    "cells_routed": 29539,
+    "cells_without_route": 1510,
+    "median_snap_m": 91.19047539
   },
   "wildfire_years": [
     2016,
@@ -75,13 +82,18 @@
   ],
   "flood_cells": 2530,
   "families": {
+    "minutes": [
+      "30min",
+      "45min",
+      "60min"
+    ],
     "km": [
       "20km",
       "30km",
       "45km"
     ]
   },
-  "lead_measure": "30km",
+  "lead_measure": "45min",
   "thresholds_km": [
     20,
     30,
@@ -91,18 +103,24 @@
   "top_share": 0.1,
   "vulnerable_total": 3791774.0,
   "underserved": {
+    "30min": 651537.0,
+    "45min": 318782.0,
+    "60min": 163011.0,
     "20km": 572632.0,
     "30km": 254640.0,
     "45km": 92662.0
   },
   "underserved_share": {
+    "30min": 0.1718290699814915,
+    "45min": 0.08407199374224307,
+    "60min": 0.04299069512054252,
     "20km": 0.15101954916089408,
     "30km": 0.06715590116921526,
     "45km": 0.02443763789719535
   },
-  "no_hospital_on_landmass": 197037.0,
-  "robust_priority_dimoi": 16,
-  "robust_priority_communities": 57,
+  "no_hospital_on_landmass": 175780.0,
+  "robust_priority_dimoi": 11,
+  "robust_priority_communities": 66,
   "checks_passed": true,
   "preflight": [
     {
@@ -112,8 +130,8 @@
     },
     {
       "check": "road network and routing",
-      "ok": false,
-      "error": "no routing service in this run"
+      "ok": true,
+      "error": null
     },
     {
       "check": "THRIVE wildfire results",
@@ -127,8 +145,8 @@
     },
     {
       "check": "ELSTAT names of municipalities and regions",
-      "ok": false,
-      "error": "could not download https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx: HTTP Error 403: Forbidden"
+      "ok": true,
+      "error": null
     }
   ]
 }
