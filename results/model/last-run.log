@@ -1,16 +1,16 @@
 graph: 31049 nodes, 151939 links
-held out EL30: network 0.912, linear 0.261
-held out EL41: network 0.906, linear 0.563
-held out EL42: network 0.993, linear 0.960
-held out EL43: network 0.892, linear 0.542
-held out EL51: network 0.849, linear 0.640
-held out EL52: network 0.859, linear 0.458
-held out EL53: network 0.798, linear 0.097
-held out EL54: network 0.874, linear 0.549
-held out EL61: network 0.867, linear 0.447
-held out EL62: network 0.882, linear 0.567
-held out EL63: network 0.688, linear 0.308
-held out EL64: network 0.924, linear 0.555
-held out EL65: network 0.874, linear 0.535
-Shapley efficiency gap: 2.44e-15
-done: pooled R2 network 0.898, linear 0.557; 20 places
+held out EL30: network 0.766, linear 0.204
+held out EL41: network 0.805, linear 0.587
+held out EL42: network 0.989, linear 0.955
+held out EL43: network 0.826, linear 0.604
+held out EL51: network 0.817, linear 0.694
+held out EL52: network 0.779, linear 0.371
+held out EL53: network 0.601, linear 0.218
+held out EL54: network 0.788, linear 0.534
+held out EL61: network 0.799, linear 0.510
+held out EL62: network 0.802, linear 0.473
+held out EL63: network 0.710, linear 0.493
+held out EL64: network 0.685, linear 0.666
+held out EL65: network 0.851, linear 0.588
+Shapley efficiency gap: 1.22e-15
+done: pooled R2 network 0.823, linear 0.598; 20 places
