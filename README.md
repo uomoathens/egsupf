@@ -94,6 +94,19 @@ For each event the workflow closes, in the routing service, every road segment o
 
 For the flood, the residents in the water agree with THRIVE (about 34,000 under standing water, 58,000 with the traces and 36,000 under the maximum extent), because both read the same Copernicus maps over the same census grid.
 
+## Health centres: the first question of a Mayor
+
+A Mayor asks first about the health centre, not the hospital. Version 0.10.0 adds the time by road to the first point of care: the nearest Health Centre (Κέντρο Υγείας) or public general hospital.
+
+No official list of the Health Centres of Greece with their locations is published. The workflow therefore reads them from OpenStreetMap: places tagged as clinics, doctors or hospitals whose name is that of a Health Centre (Κέντρο Υγείας, Κ.Υ., Γ.Ν. Κ.Υ.). Mental health centres, veterinary clinics, addiction services, private and diagnostic centres and blood donation units are left out, and two points closer than 300 m are counted once. The map is then checked against the official count of ELSTAT:
+
+| Source | Use |
+| --- | --- |
+| [ELSTAT, census of Health Centres 2024](https://www.statistics.gr/documents/20181/66936bec-43c9-56cd-9aac-c8bdadfd639a), published 25 June 2025 | 312 Health Centres, by Region |
+| [OpenStreetMap](https://www.openstreetmap.org), © OpenStreetMap contributors, ODbL 1.0 | locations of the Health Centres |
+
+A Region is used only if the map finds the same number of Health Centres as ELSTAT within 15 %, and never less than 2. In the other Regions the Health Centres stay out, and their municipalities show "not checked" instead of a number that could be wrong. For each square of an accepted Region the routing service computes the time by road, never by ferry, to the nearest Health Centre or public general hospital; the page and the dossier show the mean time and the older people and children beyond 30 minutes. The comparison, Region by Region, is on the page and in the sheet "Health centres check" of `results/data/egsupf-data.xlsx`, and it is made again on every monthly run, so that a Region enters as soon as its map is complete.
+
 ## Updated every month
 
 The workflow `data` runs by itself on the 4th day of every month, so that the road network of OpenStreetMap, the hospitals reported to Eurostat, the results of THRIVE and the wildfires of EFFIS stay current. The model, the page, the workbooks of the regions and the dossiers follow it on their own. A run that fails publishes nothing and leaves the results as they were.
@@ -127,7 +140,7 @@ The network learns a share; the number of people the share applies to is counted
 
 ## Limits
 
-Road times assume a car and free-flowing traffic, follow the roads and bridges as mapped in OpenStreetMap, and never use a ferry, so the people of islands without a hospital always count as beyond reach. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres. Small counts on the grid may be adjusted by the statistical office to protect confidentiality, so single cells are approximate even where the totals match.
+Road times assume a car and free-flowing traffic, follow the roads and bridges as mapped in OpenStreetMap, and never use a ferry, so the people of islands without a hospital always count as beyond reach. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only; Health Centres come from OpenStreetMap and are used only in the Regions where their count agrees with ELSTAT. Small counts on the grid may be adjusted by the statistical office to protect confidentiality, so single cells are approximate even where the totals match.
 
 ## Licence
 

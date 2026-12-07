@@ -599,6 +599,44 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             preflight.append({"check": "road network and routing", "ok": False, "error": road["error"]})
         if osrm and not road["used"]:
             raise RuntimeError(f"the routing service was given but failed: {road.get('error')}; no results are written without road times")
+        primary = {"used": False}
+        centres_out = None
+        pbf_env = os.environ.get("EGSUPF_OSM_PBF")
+        if road["used"] and cfg.get("primary") and pbf_env and Path(pbf_env).exists():
+            from egsupf.primary import check_regions, deduplicate, extract_centres
+
+            pc = cfg["primary"]
+            cen = deduplicate(extract_centres(Path(pbf_env)), crs)
+            if len(cen):
+                pts = gpd.GeoDataFrame(cen, geometry=gpd.points_from_xy(cen["x"], cen["y"]), crs=crs)
+                cen["nuts2"] = _attach(pts, nuts, ["region_id"], 2000)["region_id"].astype(str).str[:4].to_numpy()
+            else:
+                cen["nuts2"] = []
+            table, accepted = check_regions(cen, pc)
+            cen["accepted"] = cen["nuts2"].isin(accepted)
+            use = cen[cen["accepted"]]
+            dest = np.vstack([hosp_ll, use[["lon", "lat"]].to_numpy()]) if len(use) else hosp_ll
+            mp, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"))
+            checked = cells["region_id"].astype(str).str[:4].isin(accepted).to_numpy()
+            pt = int(pc.get("minutes", 30))
+            cells["drive_min_primary"] = np.where(checked, mp, np.nan)
+            cells["primary_checked"] = checked
+            cells[f"underserved_primary_{pt}min"] = np.where(checked, np.where(~np.isfinite(mp) | (mp > pt), cells["vulnerable"], 0.0), np.nan)
+            centres_out = (cen.drop(columns=["x", "y"]), table)
+            primary = {
+                "used": True,
+                "minutes": pt,
+                "centres_found": int(len(cen)),
+                "centres_used": int(len(use)),
+                "regions_accepted": sorted(accepted),
+                "regions_checked": int(len(table)),
+                "check": table.to_dict(orient="records"),
+                "vulnerable_checked": float(cells.loc[checked, "vulnerable"].sum()),
+                "underserved": float(np.nansum(cells[f"underserved_primary_{pt}min"].to_numpy())),
+                "source": pc["source"],
+                "elstat_source": pc["elstat_source"],
+            }
+            print(f"health centres: {len(cen)} found on the map, {len(use)} used in {len(accepted)} of {len(table)} regions", flush=True)
 
         wildfire_years = []
         try:
@@ -658,6 +696,18 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             dimoi["region"] = dimoi["dimos_code"].map(cells.groupby("dimos_code")["region"].first())
             dimoi["elstat_population"] = np.nan
         regions_t = region_table(cells, dimoi, families, top_share)
+        if primary["used"]:
+            pt = primary["minutes"]
+            col = f"underserved_primary_{pt}min"
+            for frame, key in ((dimoi, "dimos_code"), (regions_t, "region")):
+                g = cells.groupby(key)
+                ok = cells["primary_checked"] & np.isfinite(cells["drive_min_primary"].fillna(np.inf))
+                mean = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_primary"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
+                allc = g["primary_checked"].all()
+                frame["primary_checked"] = frame[key].map(allc).fillna(False).astype(bool)
+                frame["mean_minutes_to_primary_care"] = frame[key].map(mean).where(frame["primary_checked"])
+                frame[col] = frame[key].map(g[col].sum(min_count=1)).where(frame["primary_checked"])
+                frame[f"share_{col}"] = (frame[col] / frame["vulnerable"]).where(frame["primary_checked"] & (frame["vulnerable"] > 0))
         check = checks(cells, cfg)
         family, mid = lead(families)
 
@@ -709,11 +759,12 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             "robust_priority_dimoi": int(dimoi[f"robust_priority_{family}"].sum()),
             "robust_priority_communities": int(communities[f"robust_priority_{family}"].sum()),
             "checks_passed": all(c["within_tolerance"] for c in check),
+            "primary": primary,
             "preflight": preflight,
         }
 
         geo = cells.copy()
-        for c in ("dist_hospital_km", "drive_min_hospital"):
+        for c in ("dist_hospital_km", "drive_min_hospital", "drive_min_primary"):
             if c in geo:
                 geo[c] = geo[c].where(np.isfinite(geo[c]))
         gpd.GeoDataFrame(geo, geometry="geometry", crs=crs).to_file(out_dir / "cells.gpkg", layer="cells", driver="GPKG")
@@ -725,6 +776,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             communities.to_excel(xw, sheet_name="Communities", index=False)
             pd.DataFrame(check).to_excel(xw, sheet_name="Checks", index=False)
             hosp_out.to_excel(xw, sheet_name="Hospitals used", index=False)
+            if centres_out is not None:
+                centres_out[0].to_excel(xw, sheet_name="Health centres", index=False)
+                centres_out[1].to_excel(xw, sheet_name="Health centres check", index=False)
             pd.DataFrame(src.items).to_excel(xw, sheet_name="Sources", index=False)
         (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
         (out_dir / "sources.json").write_text(json.dumps({"retrieved": src.items, "grid": ginfo, "grid_columns": all_cols}, ensure_ascii=False, indent=2), encoding="utf-8")

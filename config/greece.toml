@@ -90,6 +90,79 @@ official = 2388507
 tolerance = 0.02
 source = "ELSTAT, Results of the 2021 Population and Housing Census (persons aged 65 and over)"
 
+[primary]
+minutes = 30
+source = "Health centres (Κέντρα Υγείας) as mapped in OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0, kept only in regions where their number agrees with ELSTAT"
+elstat_source = "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5"
+elstat_url = "https://www.statistics.gr/documents/20181/66936bec-43c9-56cd-9aac-c8bdadfd639a"
+tolerance_share = 0.15
+tolerance_min = 2
+
+[primary.elstat.EL30]
+name = "Attiki"
+name_el = "Αττική"
+count = 57
+
+[primary.elstat.EL41]
+name = "Voreio Aigaio"
+name_el = "Βόρειο Αιγαίο"
+count = 10
+
+[primary.elstat.EL42]
+name = "Notio Aigaio"
+name_el = "Νότιο Αιγαίο"
+count = 14
+
+[primary.elstat.EL43]
+name = "Kriti"
+name_el = "Κρήτη"
+count = 19
+
+[primary.elstat.EL51]
+name = "Anatoliki Makedonia, Thraki"
+name_el = "Ανατολική Μακεδονία και Θράκη"
+count = 20
+
+[primary.elstat.EL52]
+name = "Kentriki Makedonia"
+name_el = "Κεντρική Μακεδονία"
+count = 46
+
+[primary.elstat.EL53]
+name = "Dytiki Makedonia"
+name_el = "Δυτική Μακεδονία"
+count = 11
+
+[primary.elstat.EL54]
+name = "Ipeiros"
+name_el = "Ήπειρος"
+count = 20
+
+[primary.elstat.EL61]
+name = "Thessalia"
+name_el = "Θεσσαλία"
+count = 21
+
+[primary.elstat.EL62]
+name = "Ionia Nisia"
+name_el = "Ιόνια Νησιά"
+count = 12
+
+[primary.elstat.EL63]
+name = "Dytiki Ellada"
+name_el = "Δυτική Ελλάδα"
+count = 29
+
+[primary.elstat.EL64]
+name = "Sterea Ellada"
+name_el = "Στερεά Ελλάδα"
+count = 23
+
+[primary.elstat.EL65]
+name = "Peloponnisos"
+name_el = "Πελοπόννησος"
+count = 30
+
 [disaster]
 study_km = 40
 delay_min = 10

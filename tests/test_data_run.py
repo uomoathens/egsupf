@@ -747,3 +747,73 @@ def test_fire_area_follows_dates_and_regions(tmp_path):
         fire_geometry(tmp_path / "effis.gpkg", tmp_path / "nuts.geojson", {**sc, "min_ha": 20000}, {"date_fields": ["FIREDATE"]})
     with pytest.raises(ValueError, match="no EFFIS fire"):
         fire_geometry(tmp_path / "effis.gpkg", tmp_path / "nuts.geojson", {**sc, "start": "2022-01-01", "end": "2022-02-01"}, {"date_fields": ["FIREDATE"]})
+
+
+PRIMARY = """
+[primary]
+minutes = 10
+source = "test map"
+elstat_source = "test census"
+elstat_url = "https://t/elstat"
+tolerance_share = 0.15
+tolerance_min = 0
+
+[primary.elstat.EL61]
+name = "Mainland"
+name_el = "Ηπειρωτική"
+count = 2
+
+[primary.elstat.EL42]
+name = "Island"
+name_el = "Νησί"
+count = 1
+"""
+
+
+def test_health_centres_count_only_where_elstat_agrees(result, tmp_path):
+    import os
+
+    import osmium
+
+    summary, out = result
+    ll = gpd.GeoSeries(gpd.points_from_xy([X0 + 20500, X0 + 30500, X0 + 20550, X0 + 25500], [Y0 + 500, Y0 + 500, Y0 + 520, Y0 + 500]), crs=3035).to_crs(4326)
+    pbf = tmp_path / "hc.osm.pbf"
+    w = osmium.SimpleWriter(str(pbf), overwrite=True)
+    tags = [{"amenity": "clinic", "name": "Κέντρο Υγείας Α"}, {"amenity": "doctors", "name": "Κ.Υ. Β"}, {"amenity": "clinic", "name": "Κέντρο Υγείας Α"}, {"amenity": "clinic", "name": "Κέντρο Ψυχικής Υγείας Γ"}]
+    for i, (p, tg) in enumerate(zip(ll, tags), start=1):
+        w.add_node(osmium.osm.mutable.Node(id=i, location=(p.x, p.y), tags=tg))
+    w.close()
+    cfg = out.parent / "config_primary.toml"
+    cfg.write_text((out.parent / "config.toml").read_text(encoding="utf-8") + PRIMARY, encoding="utf-8")
+    files = {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+        "https://t/admin.xlsx": out.parent / "admin.xlsx",
+    }
+    os.environ["EGSUPF_OSM_PBF"] = str(pbf)
+    try:
+        s = run(cfg, tmp_path / "out5", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
+    finally:
+        os.environ.pop("EGSUPF_OSM_PBF", None)
+    p = s["primary"]
+    assert p["used"] and p["centres_found"] == 2 and p["centres_used"] == 2
+    assert p["regions_accepted"] == ["EL61"]
+    cells = gpd.read_file(tmp_path / "out5" / "cells.gpkg")
+    main = cells["region_id"].str.startswith("EL61")
+    assert cells.loc[main, "primary_checked"].all() and not cells.loc[~main, "primary_checked"].any()
+    m = cells.loc[main]
+    assert (m["drive_min_primary"] <= m["drive_min_hospital"] + 1e-6).all()
+    assert (m["drive_min_primary"] < m["drive_min_hospital"] - 1e-6).any()
+    assert cells.loc[~main, "drive_min_primary"].isna().all()
+    book = pd.ExcelFile(tmp_path / "out5" / "egsupf-data.xlsx")
+    assert {"Health centres", "Health centres check"} <= set(book.sheet_names)
+    chk = pd.read_excel(book, sheet_name="Health centres check").set_index("nuts2")
+    assert bool(chk.loc["EL61", "accepted"]) and not bool(chk.loc["EL42", "accepted"])
+    dim = pd.read_excel(book, sheet_name="Municipalities", dtype={"dimos_code": str}).set_index("dimos_code")
+    assert not bool(dim.loc["0201", "primary_checked"]) and pd.isna(dim.loc["0201", "mean_minutes_to_primary_care"])
+    assert bool(dim.loc["0101", "primary_checked"])
