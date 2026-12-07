@@ -655,11 +655,17 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             cen["accepted"] = cen["nuts2"].isin(accepted)
             use = cen[cen["accepted"]]
             dest = np.vstack([hosp_ll, use[["lon", "lat"]].to_numpy()]) if len(use) else hosp_ll
-            mp, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"))
+            mp, nearest, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), nearest=True)
+            hname = hosp["hospital_name"].astype(str).tolist() if "hospital_name" in hosp.columns else [""] * len(hosp_ll)
+            dnames = np.array(hname + use["name"].astype(str).tolist(), dtype=object)
+            dkind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(use), dtype=object)
             checked = cells["region_id"].astype(str).str[:4].isin(accepted).to_numpy()
             pt = int(pc.get("minutes", 30))
             cells["drive_min_primary"] = np.where(checked, mp, np.nan)
             cells["primary_checked"] = checked
+            ok_near = checked & (nearest >= 0)
+            cells["primary_nearest"] = np.where(ok_near, dnames[np.clip(nearest, 0, None)], "")
+            cells["primary_nearest_kind"] = np.where(ok_near, dkind[np.clip(nearest, 0, None)], "")
             cells[f"underserved_primary_{pt}min"] = np.where(checked, np.where(~np.isfinite(mp) | (mp > pt), cells["vulnerable"], 0.0), np.nan)
             centres_out = (cen.drop(columns=[c for c in ("x", "y") if c in cen.columns]), table)
             primary = {

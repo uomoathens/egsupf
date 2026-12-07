@@ -38,13 +38,14 @@ def available(service: str, probe, get=http_json) -> tuple[bool, str | None]:
         return False, str(exc)
 
 
-def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json, exclude: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json, exclude: str | None = None, nearest: bool = False):
     origins = np.asarray(origins, dtype=float).reshape(-1, 2)
     destinations = np.asarray(destinations, dtype=float).reshape(-1, 2)
     minutes = np.full(len(origins), np.inf)
     snapped = np.full(len(origins), np.nan)
+    near = np.full(len(origins), -1, dtype=np.int64)
     if len(origins) == 0 or len(destinations) == 0:
-        return minutes, snapped
+        return (minutes, near, snapped) if nearest else (minutes, snapped)
     dest = _coords(destinations)
     m = len(destinations)
     base = service.rstrip("/")
@@ -63,5 +64,6 @@ def drive_minutes(origins, destinations, service: str, batch: int = 100, get=htt
             raise RuntimeError(f"routing service answered {r.get('code')}: {r.get('message')}")
         d = np.array([[np.inf if v is None else float(v) for v in row] for row in r["durations"]], dtype=float)
         minutes[start:start + k] = d.min(axis=1) / 60.0
+        near[start:start + k] = np.where(np.isfinite(d).any(axis=1), d.argmin(axis=1), -1)
         snapped[start:start + k] = [float(w.get("distance", np.nan)) for w in r.get("sources", [{}] * k)]
-    return minutes, snapped
+    return (minutes, near, snapped) if nearest else (minutes, snapped)

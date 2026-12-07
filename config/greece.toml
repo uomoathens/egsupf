@@ -56,6 +56,7 @@ candidates = 0
 block_km = 5
 thresholds = [30, 45, 60]
 
+first_care_minutes = 30
 [roads]
 name = "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM"
 url = "https://download.geofabrik.de/europe/greece-latest.osm.pbf"

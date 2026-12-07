@@ -127,6 +127,21 @@ def report(summary: dict, units: pd.DataFrame) -> str:
         lines.append(f"| {r['unit']} | {r['community']} | {r['municipality']} | {r['region']} | {_fmt(r['people'])} | {_fmt(r['over65'])} | {r['cumulative_share'] * 100:.1f} % |")
     lines += [
         "",
+    ]
+    fc = summary.get("first_care")
+    if fc:
+        lines += [
+            f"## First care within {fc['minutes']:.0f} minutes",
+            "",
+            f"The plan above counts only hospitals as care. Version 0.12.0 also plans for first care: a square is already served when a Health Centre or a public general hospital is within {fc['minutes']:.0f} minutes by road, using the Health Centres of the official lists in the regions that passed the check against ELSTAT. In those regions {_fmt(fc['demand_people'])} older people and children live beyond {fc['minutes']:.0f} minutes of first care. With {len(fc['units'])} new units placed the same way, {_fmt(fc['reached_people'])} of them ({fc['reached_share'] * 100:.1f} %) would be brought within reach. The units are in the sheet Plan first care of the workbook.",
+            "",
+            "| Unit | Place | Municipality | Regional unit | People brought within reach | Cumulative share |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for r in fc["units"]:
+            lines.append(f"| {r['unit']} | {r['community']} | {r['municipality']} | {r['region']} | {_fmt(r['people'])} | {r['cumulative_share'] * 100:.1f} % |")
+        lines += [""]
+    lines += [
         "## Who is left",
         "",
         f"{_fmt(summary['island_people'])} of the people beyond reach live where no road leads to a hospital, mostly on islands. A unit there helps only the people it can reach by road, so small islands rarely enter the plan; for them the answer is a unit on the island itself, a planned sea or air transfer, or both, and the workbook lists them in the sheet Islands.",
@@ -192,32 +207,61 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
     )
     over65 = cells["over65"].to_numpy(dtype=float)[dem_idx]
     under15 = cells["under15"].to_numpy(dtype=float)[dem_idx]
-    rows, cum = [], 0.0
-    assign = np.zeros(len(dem_idx), dtype=int)
-    for u, p in enumerate(plan, start=1):
-        i = int(cand_idx[p["candidate"]])
-        cum += p["gain"]
-        assign[p["new"]] = u
-        benefit = pd.Series(w_dem[p["new"]]).groupby(cells["dimos_code"].to_numpy()[dem_idx][p["new"]]).sum().sort_values(ascending=False)
-        rows.append({
-            "unit": u,
-            "cell": i,
-            "community": cname.get(cells.at[i, "lau_id"], cells.at[i, "lau_id"]),
-            "municipality": dname.get(cells.at[i, "dimos_code"], cells.at[i, "dimos_code"]),
-            "dimos_code": cells.at[i, "dimos_code"],
-            "region": cells.at[i, "region_name"],
-            "x": float(cells.at[i, "x"]),
-            "y": float(cells.at[i, "y"]),
-            "lon": float(lonlat[i, 0]),
-            "lat": float(lonlat[i, 1]),
-            "people": float(p["gain"]),
-            "over65": float(over65[p["new"]].sum()),
-            "under15": float(under15[p["new"]].sum()),
-            "squares": int(len(p["new"])),
-            "cumulative": cum,
-            "cumulative_share": cum / total if total else 0.0,
-            "municipalities_helped": ", ".join(f"{dname.get(k, k)} ({v:,.0f})" for k, v in benefit.head(3).items()),
-        })
+
+    def unit_rows(plan, w, total):
+        rows, cum = [], 0.0
+        assign = np.zeros(len(dem_idx), dtype=int)
+        for u, p in enumerate(plan, start=1):
+            i = int(cand_idx[p["candidate"]])
+            cum += p["gain"]
+            assign[p["new"]] = u
+            benefit = pd.Series(w[p["new"]]).groupby(cells["dimos_code"].to_numpy()[dem_idx][p["new"]]).sum().sort_values(ascending=False)
+            rows.append({
+                "unit": u,
+                "cell": i,
+                "community": cname.get(cells.at[i, "lau_id"], cells.at[i, "lau_id"]),
+                "municipality": dname.get(cells.at[i, "dimos_code"], cells.at[i, "dimos_code"]),
+                "dimos_code": cells.at[i, "dimos_code"],
+                "region": cells.at[i, "region_name"],
+                "x": float(cells.at[i, "x"]),
+                "y": float(cells.at[i, "y"]),
+                "lon": float(lonlat[i, 0]),
+                "lat": float(lonlat[i, 1]),
+                "people": float(p["gain"]),
+                "over65": float(over65[p["new"]].sum()),
+                "under15": float(under15[p["new"]].sum()),
+                "squares": int(len(p["new"])),
+                "cumulative": cum,
+                "cumulative_share": cum / total if total else 0.0,
+                "municipalities_helped": ", ".join(f"{dname.get(k, k)} ({v:,.0f})" for k, v in benefit.head(3).items()),
+            })
+        return rows, cum, assign
+
+    rows, cum, assign = unit_rows(plan, w_dem, total)
+    first_care = None
+    if "drive_min_primary" in cells and "primary_checked" in cells and cells["primary_checked"].fillna(False).astype(bool).any():
+        pm = float(cfg.get("first_care_minutes", 30))
+        prim = cells["drive_min_primary"].astype(float).to_numpy()
+        checked = cells["primary_checked"].fillna(False).astype(bool).to_numpy()
+        far_p = checked & (~np.isfinite(prim) | (prim > pm)) & (weight > 0) & wide
+        in_p = far_p[dem_idx]
+        covers_p = [idx[(m <= pm) & in_p[idx]] for idx, m in times]
+        w_p = np.where(in_p, weight[dem_idx], 0.0)
+        total_p = float(w_p.sum())
+        rows_p, cum_p, assign_p = unit_rows(greedy(covers_p, w_p, units_n), w_p, total_p)
+        missed = int((checked & (~np.isfinite(prim) | (prim > pm)) & (weight > 0) & ~wide).sum())
+        first_care = {
+            "minutes": pm,
+            "demand_squares": int(in_p.sum()),
+            "demand_people": total_p,
+            "reached_people": cum_p,
+            "reached_share": cum_p / total_p if total_p else 0.0,
+            "outside_tested_squares": missed,
+            "checked_people": float(weight[checked].sum()),
+            "units": rows_p,
+            "curve": [r["cumulative_share"] for r in rows_p],
+            "cells": [[int(dem_idx[k]), int(assign_p[k])] for k in range(len(dem_idx)) if in_p[k]],
+        }
     units = pd.DataFrame(rows)
     island = ~np.isfinite(cells["drive_min_hospital"].fillna(np.inf).to_numpy(dtype=float))[dem_idx] & in_plan
     isl = pd.DataFrame({"dimos_code": cells["dimos_code"].to_numpy()[dem_idx][island], "people": w_dem[island], "reached": assign[island] > 0})
@@ -240,10 +284,13 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
         "units": rows,
         "curve": [r["cumulative_share"] for r in rows],
         "cells": [[int(dem_idx[k]), int(assign[k])] for k in range(len(dem_idx)) if in_plan[k]],
+        "first_care": first_care,
     }
     with pd.ExcelWriter(out_dir / "egsupf-plan.xlsx") as xw:
         units.to_excel(xw, sheet_name="Plan", index=False)
         islands.to_excel(xw, sheet_name="Islands", index=False)
+        if first_care is not None:
+            pd.DataFrame(first_care["units"]).to_excel(xw, sheet_name="Plan first care", index=False)
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     (out_dir / "report.md").write_text(report(summary, units), encoding="utf-8")
     print(f"plan: {len(rows)} units reach {cum:,.0f} of {total:,.0f} ({summary['reached_share'] * 100:.1f} %)", flush=True)

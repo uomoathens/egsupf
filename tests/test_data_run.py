@@ -947,3 +947,53 @@ def test_refine_never_moves_a_centre_onto_one_already_placed():
     assert r.loc[1, "placed_by"] == "address" and r.loc[1, "osm"] == ""
     assert r.loc[2, "placed_by"] == "openstreetmap" and r.loc[2, "osm"] == "n2"
     assert r.loc[0, "lon"] == 23.75
+
+
+def test_first_care_plan_counts_only_people_beyond_a_health_centre(routed, tmp_path):
+    import shutil
+
+    from egsupf.plan import run as run_plan
+
+    summary, out = routed
+    root = tmp_path / "results"
+    shutil.copytree(out, root / "data")
+    path = root / "data" / "cells.gpkg"
+    cells = gpd.read_file(path)
+    hosp = cells["drive_min_hospital"].astype(float)
+    checked = cells["region_id"].str.startswith("EL61")
+    near_centre = cells["x"] < X0 + 15000
+    prim = np.where(near_centre, np.minimum(hosp.fillna(np.inf), 3.0), hosp.fillna(np.inf))
+    cells["drive_min_primary"] = np.where(checked, prim, np.nan)
+    cells["drive_min_primary"] = cells["drive_min_primary"].where(np.isfinite(cells["drive_min_primary"]))
+    cells["primary_checked"] = checked
+    cells["primary_nearest"] = np.where(checked & np.isfinite(prim), np.where(near_centre & (prim <= 3.0), "Κέντρο Υγείας Α", "ΓΕΝΙΚΟ Α"), "")
+    cells["primary_nearest_kind"] = np.where(checked & np.isfinite(prim), np.where(near_centre & (prim <= 3.0), "health centre", "hospital"), "")
+    cells.to_file(path, layer="cells", driver="GPKG")
+    ps = run_plan(root / "data", root / "plan", {"minutes": 20, "units": 3, "min_population": 5, "radius_km": 40, "proxy_km": 40, "thresholds": [10, 20, 30], "first_care_minutes": 10}, service="http://osrm.test", get=fake_osrm)
+    fc = ps["first_care"]
+    p = cells["drive_min_primary"].astype(float).fillna(np.inf)
+    far = checked & (p > 10) & (cells["vulnerable"] > 0)
+    assert fc["demand_people"] == pytest.approx(cells.loc[far, "vulnerable"].sum())
+    assert fc["demand_people"] < cells.loc[checked & (hosp.fillna(np.inf) > 10) & (cells["vulnerable"] > 0), "vulnerable"].sum()
+    assert fc["outside_tested_squares"] == 0
+    gains = [u["people"] for u in fc["units"]]
+    assert gains == sorted(gains, reverse=True) and fc["reached_people"] == pytest.approx(sum(gains))
+    assert fc["reached_people"] <= fc["demand_people"] + 1e-6 and len(gains) >= 1
+    served = {c for c, u in fc["cells"] if u > 0}
+    assert served <= set(np.flatnonzero(far.to_numpy()))
+    assert "Plan first care" in pd.ExcelFile(root / "plan" / "egsupf-plan.xlsx").sheet_names
+    rep = (root / "plan" / "report.md").read_text(encoding="utf-8")
+    assert "First care within 10 minutes" in rep and chr(8211) not in rep and chr(8212) not in rep
+    from egsupf.site import build_data, render
+
+    data = build_data(root / "data")
+    assert data["plan"]["fc"]["minutes"] == 10 and len(data["plan"]["fc"]["units"]) == len(fc["units"])
+    assert data["plan"]["fc"]["demand"] == pytest.approx(fc["demand_people"])
+    main = [d for d in data["dimoi"] if d["pChecked"] or d["pNear"]]
+    assert main and all(sum(n[2] for n in d["pNear"]) <= d["vul"] + 1 for d in main)
+    kinds = {n[1] for d in main for n in d["pNear"]}
+    assert kinds <= {"c", "h"} and "c" in kinds
+    page_demand = sum(c[5] for c in data["cells"] if c[8] == -1 or c[8] > 10)
+    assert page_demand == pytest.approx(fc["demand_people"], abs=len(data["cells"]))
+    html = render(data)
+    assert 'id="planMode"' in html and 'id="wiMode"' in html
