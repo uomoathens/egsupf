@@ -74,6 +74,8 @@ The page now opens with **Find your Municipality**: a search box that understand
 
 Since release 0.15.0 all four maps of the page (minutes to a hospital, the plan, the "what if" tool and disaster mode) are real maps that can be zoomed, moved and opened full screen, on the same base map and outlines, and they keep their tooltips and clicks: in the "what if" tool a click on the map places a unit and a click on a placed unit removes it. The page is ordered the way a Mayor works: the Municipality and its map first, then what to do (the plan and the "what if" tool), then disasters, and the checks and methods last. It fits a phone screen: wide tables scroll inside their own box instead of widening the page.
 
+Since release 0.15.1 every Greek text and title of the page has been rewritten line by line so that it reads plainly to a Mayor: each heading says what the section answers, "beyond" became "απέχουν πάνω από", times say "με αυτοκίνητο" instead of "οδικώς", the map legend reads "Εντός 45 λεπτών", and the reliability checks, the census grid date and the map controls appear in Greek. The method note now states what the page actually does: every square belongs to the municipality whose official ELSTAT boundary contains it, and Health Centres come from the official lists of the Health Regions; the limits now say that the regional surgeries are not included yet. The English text was corrected in the same way.
+
 Each Region also has its own workbook in Greek in [`results/regions`](https://github.com/uomoathens/egsupf/tree/main/results/regions), with five sheets: a summary, all its municipalities, all its local communities, the units of the plan that serve it, and the sources. The workbooks are rebuilt automatically after every run.
 
 | Source | Use |
