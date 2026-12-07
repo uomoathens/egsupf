@@ -6,17 +6,17 @@
    "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg",
    "sha256": "2f6b54fe2f8d65b614616a1eb23ab8b2bce48459012522e404c05c11750d555e",
    "bytes": 60071936,
-   "retrieved_at": "2026-12-07T14:49:08+00:00",
-   "seconds": 1.2
+   "retrieved_at": "2026-12-07T15:46:30+00:00",
+   "seconds": 1.6
   },
   {
    "key": "effis",
    "name": "Copernicus EFFIS burnt areas (European Forest Fire Information System)",
    "url": "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip",
-   "sha256": "ec44c73bdbda868d4230cfee21165890e64c35e7c72345625d3de3789519cffd",
+   "sha256": "1daba0418eb9ed16a109d3ebe4f1b99bf600b7f8f05654460d5989b8c25fe0eb",
    "bytes": 262822600,
-   "retrieved_at": "2026-12-07T14:49:09+00:00",
-   "seconds": 1.6
+   "retrieved_at": "2026-12-07T15:46:32+00:00",
+   "seconds": 1.5
   },
   {
    "key": "nuts",
@@ -24,8 +24,8 @@
    "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson",
    "sha256": "554336d416056abcd1d6f3239e3d5893560ca180056971557403c6fd8ff66d2c",
    "bytes": 28176705,
-   "retrieved_at": "2026-12-07T14:49:13+00:00",
-   "seconds": 1.6
+   "retrieved_at": "2026-12-07T15:46:35+00:00",
+   "seconds": 1.3
   }
  ]
 }

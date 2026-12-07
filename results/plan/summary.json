@@ -1,6 +1,6 @@
 {
- "egsupf_version": "0.12.0",
- "generated_at": "2026-12-07T14:49:03+00:00",
+ "egsupf_version": "0.14.1",
+ "generated_at": "2026-12-07T15:46:25+00:00",
  "minutes": 45.0,
  "min_population": 20.0,
  "radius_km": 75.0,
@@ -59,7 +59,7 @@
    "squares": 208,
    "cumulative": 26172.0,
    "cumulative_share": 0.08209999309873205,
-   "municipalities_helped": "Μοιρών (6,068), Αγίας Βαρβάρας (2,683), Αρχανών (1,525)"
+   "municipalities_helped": "Μοιρών (6,054), Αγίας Βαρβάρας (2,697), Αρχανών (1,525)"
   },
   {
    "unit": 3,
@@ -97,7 +97,7 @@
    "squares": 220,
    "cumulative": 46777.0,
    "cumulative_share": 0.1467366413411046,
-   "municipalities_helped": "Χώρας (7,127), Μεσσήνης (1,484), Κυπαρισσίας (1,076)"
+   "municipalities_helped": "Χώρας (7,072), Μεσσήνης (1,484), Κυπαρισσίας (1,131)"
   },
   {
    "unit": 5,
@@ -237,7 +237,7 @@
    "cell": 14769,
    "community": "Μώλου",
    "municipality": "Αγίου Κωνσταντίνου",
-   "dimos_code": "2706",
+   "dimos_code": "2704",
    "region": "Fthiotida",
    "x": 5420500.0,
    "y": 1838500.0,
@@ -294,7 +294,7 @@
    "cell": 24416,
    "community": "Πέρδικας",
    "municipality": "Αίγινας",
-   "dimos_code": "5204",
+   "dimos_code": "5203",
    "region": "Peiraias, Nisoi",
    "x": 5509500.0,
    "y": 1728500.0,
@@ -32973,7 +32973,7 @@
     "cell": 23124,
     "community": "Σπετσων",
     "municipality": "Σπετσων",
-    "dimos_code": "5207",
+    "dimos_code": "5206",
     "region": "Peiraias, Nisoi",
     "x": 5489500.0,
     "y": 1678500.0,
@@ -33011,7 +33011,7 @@
     "cell": 14094,
     "community": "Ορεινής",
     "municipality": "Πλατάνου",
-    "dimos_code": "3905",
+    "dimos_code": "3904",
     "region": "Ileia",
     "x": 5369500.0,
     "y": 1725500.0,
@@ -33087,7 +33087,7 @@
     "cell": 24391,
     "community": "Πορου",
     "municipality": "Πορου",
-    "dimos_code": "5206",
+    "dimos_code": "5205",
     "region": "Peiraias, Nisoi",
     "x": 5513500.0,
     "y": 1710500.0,

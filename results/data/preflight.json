@@ -5,6 +5,11 @@
     "error": null
   },
   {
+    "check": "municipality of every square from the official boundaries of ELSTAT",
+    "ok": true,
+    "error": null
+  },
+  {
     "check": "road network and routing",
     "ok": true,
     "error": null

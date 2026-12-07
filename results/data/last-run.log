@@ -3,6 +3,7 @@ local communities: 6137
 downloaded regions: 28,176,705 bytes from https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson
 pieces of land: 506
 downloaded grid: 566,125,577 bytes from https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip
+municipalities: 31049 squares placed in the official boundaries of ELSTAT, 0 not, 2686 differ from the code of their community
 Greek populated cells: 31049 (foreign cells dropped 3964, unplaced 36)
 downloaded hospitals: 206,895 bytes from https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv
 downloaded schools: 2,102,099 bytes from https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv
@@ -13,4 +14,5 @@ health centres: 313 in all (312 from the official lists), 312 used in 13 of 13 r
 downloaded thrive_wildfire: 245,266 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx
 downloaded thrive_flood: 3,653,632 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg
 admin: download refused, using the official copy in the repository /home/runner/work/egsupf/egsupf/data/reference/MON_PLI_DHM_OIKISN_2021.xlsx
+municipalities within 25 % of the census: 321 of 333; outside: [{'dimos_code': '4303', 'municipality': 'ΔΗΜΟΣ ΕΛΑΦΟΝΗΣΟΥ', 'grid_population': 466, 'elstat_population': 898}, {'dimos_code': '9901', 'municipality': 'ΑΓΙΟ ΟΡΟΣ (ΑΥΤΟΔΙΟΙΚΗΤΟ)', 'grid_population': 20, 'elstat_population': 1746}, {'dimos_code': '6001', 'municipality': 'ΔΗΜΟΣ ΘΗΡΑΣ', 'grid_population': 11256, 'elstat_population': 15480}, {'dimos_code': '4502', 'municipality': 'ΔΗΜΟΣ ΒΥΡΩΝΟΣ', 'grid_population': 87685, 'elstat_population': 59134}, {'dimos_code': '4506', 'municipality': 'ΔΗΜΟΣ ΗΛΙΟΥΠΟΛΕΩΣ', 'grid_population': 57179, 'elstat_population': 76730}, {'dimos_code': '4508', 'municipality': 'ΔΗΜΟΣ ΝΕΑΣ ΦΙΛΑΔΕΛΦΕΙΑΣ - ΝΕΑΣ ΧΑΛΚΗΔΟΝΟΣ', 'grid_population': 26075, 'elstat_population': 34958}, {'dimos_code': '4604', 'municipality': 'ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ', 'grid_population': 33249, 'elstat_population': 50494}, {'dimos_code': '4607', 'municipality': 'ΔΗΜΟΣ ΜΕΤΑΜΟΡΦΩΣΕΩΣ', 'grid_population': 42076, 'elstat_population': 30174}, {'dimos_code': '4705', 'municipality': 'ΔΗΜΟΣ ΙΛΙΟΥ', 'grid_population': 59166, 'elstat_population': 84004}, {'dimos_code': '4803', 'municipality': 'ΔΗΜΟΣ ΑΛΙΜΟΥ', 'grid_population': 70342, 'elstat_population': 43174}, {'dimos_code': '4808', 'municipality': 'ΔΗΜΟΣ ΠΑΛΑΙΟΥ ΦΑΛΗΡΟΥ', 'grid_population': 43469, 'elstat_population': 64863}, {'dimos_code': '5103', 'municipality': 'ΔΗΜΟΣ ΚΟΡΥΔΑΛΛΟΥ', 'grid_population': 83671, 'elstat_population': 61248}]
 done: 31049 cells, 333 municipalities, 6137 communities, checks passed: True
