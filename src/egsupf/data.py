@@ -730,7 +730,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         care = {"used": False}
         surgeries_out = None
         if road["used"] and cfg.get("surgeries"):
-            from egsupf.surgeries import coverage, load as load_surgeries, place as place_surgeries
+            from egsupf.surgeries import coverage, extract_places, load as load_surgeries, place as place_surgeries, refine as refine_surgeries
 
             sc = cfg["surgeries"]
             spath = src.local("surgeries", sc["name"], config_path.resolve().parent.parent / sc["copy"], sc["sha256"], sc["url"], list(sc.get("pages", [sc["url"]])))
@@ -743,6 +743,12 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             placed["lat"] = np.nan
             placed.loc[got, "lon"] = cell_ll[pos, 0]
             placed.loc[got, "lat"] = cell_ll[pos, 1]
+            if pbf_env and Path(pbf_env).exists():
+                placed = refine_surgeries(placed, extract_places(Path(pbf_env)), crs, float(sc.get("snap_m", 10000)), cells.assign(dimos_code=dimos_of_cells(cells))[["x", "y", "dimos_code"]])
+                print(f"regional surgeries moved to their settlement on OpenStreetMap: {int((placed['placed_by'] == 'settlement on OpenStreetMap').sum())}", flush=True)
+            else:
+                placed["osm"] = ""
+            s_ll = placed.loc[got, ["lon", "lat"]].to_numpy(dtype=float)
             single = (placed["kind"] == "Π.Ι.").to_numpy()
             share = float(got[single].mean()) if single.any() else 0.0
             cov = coverage(placed)
@@ -751,7 +757,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             print(f"regional surgeries: {int(got[single].sum())} of {int(single.sum())} placed ({share * 100:.1f} %), needed {need * 100:.0f} %; multi-purpose {int(got[~single].sum())} of {int((~single).sum())}", flush=True)
             if share >= need:
                 cen_use = use if primary["used"] else pd.DataFrame(columns=["name", "lon", "lat"])
-                dest = np.vstack([hosp_ll, cen_use[["lon", "lat"]].to_numpy(dtype=float).reshape(-1, 2), cell_ll[pos]])
+                dest = np.vstack([hosp_ll, cen_use[["lon", "lat"]].to_numpy(dtype=float).reshape(-1, 2), s_ll])
                 hname = hosp["hospital_name"].astype(str).tolist() if "hospital_name" in hosp.columns else [""] * len(hosp_ll)
                 cnames = np.array(hname + cen_use["name"].astype(str).tolist() + placed.loc[got, "name"].astype(str).tolist(), dtype=object)
                 ckind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(cen_use) + ["multi-purpose regional surgery" if k == "Π.Π.Ι." else "regional surgery" for k in placed.loc[got, "kind"]], dtype=object)

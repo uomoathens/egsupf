@@ -114,3 +114,61 @@ def coverage(placed: pd.DataFrame) -> pd.DataFrame:
     t = pd.DataFrame({"listed": g.size(), "placed": g["placed"].sum()}).reset_index()
     t["share"] = t["placed"] / t["listed"]
     return t
+
+
+PLACE_TAGS = {"city", "town", "village", "hamlet", "suburb", "neighbourhood", "isolated_dwelling", "locality"}
+
+
+def extract_places(pbf: Path) -> pd.DataFrame:
+    import osmium
+
+    rows = []
+    fp = osmium.FileProcessor(str(pbf)).with_filter(osmium.filter.KeyFilter("place"))
+    for o in fp:
+        if not o.is_node() or not o.location.valid():
+            continue
+        tags = {t.k: t.v for t in o.tags}
+        if tags.get("place") not in PLACE_TAGS:
+            continue
+        names = [tags[k] for k in ("name:el", "name", "official_name", "alt_name", "old_name") if tags.get(k)]
+        if names:
+            rows.append({"osm": f"n{o.id}", "names": names, "lon": o.location.lon, "lat": o.location.lat})
+    return pd.DataFrame(rows, columns=["osm", "names", "lon", "lat"])
+
+
+def _listed(name) -> str:
+    n = re.sub(r"^Π\.?\s?Π?\.?\s?Ι\.?\s*", "", str(name)).strip()
+    return re.sub(r"\(.*?\)", "", n).strip()
+
+
+def refine(placed: pd.DataFrame, places: pd.DataFrame, crs: int = 3035, metres: float = 10000.0, cells: pd.DataFrame | None = None) -> pd.DataFrame:
+    import geopandas as gpd
+
+    out = placed.copy()
+    out["osm"] = ""
+    if places.empty or not out["placed"].any():
+        return out
+    q = gpd.GeoSeries(gpd.points_from_xy(places["lon"], places["lat"]), crs=4326).to_crs(crs)
+    qx, qy = q.x.to_numpy(), q.y.to_numpy()
+    home = None
+    if cells is not None and len(cells):
+        from scipy.spatial import cKDTree
+
+        dist, idx = cKDTree(cells[["x", "y"]].to_numpy(dtype=float)).query(np.column_stack([qx, qy]))
+        home = np.where(dist <= 2000.0, cells["dimos_code"].astype(str).to_numpy()[idx], "")
+    for i in out.index[out["placed"]]:
+        r = out.loc[i]
+        if r["placed_by"].endswith("municipality") and not r["settlement"]:
+            continue
+        wanted = [w for w in (_listed(r["name"]), r["settlement"], r["community"]) if w]
+        d = np.hypot(qx - float(r["x"]), qy - float(r["y"]))
+        near = np.flatnonzero(d <= metres)
+        hit = [j for j in near if any(same_name(w, n) for w in wanted for n in places.iloc[j]["names"]) and (home is None or home[j] == r["dimos_code"])]
+        if len(hit) != 1:
+            continue
+        j = hit[0]
+        out.at[i, "lon"] = float(places.iloc[j]["lon"])
+        out.at[i, "lat"] = float(places.iloc[j]["lat"])
+        out.at[i, "osm"] = str(places.iloc[j]["osm"])
+        out.at[i, "placed_by"] = "settlement on OpenStreetMap"
+    return out

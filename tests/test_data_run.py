@@ -1208,3 +1208,28 @@ def test_surgery_names_match_across_spelling():
     assert same_name("Πτολεμαΐδος", "ΠΤΟΛΕΜΑΪΔΑΣ")
     assert not same_name("Λουτροπόλεως Μεθάνων", "Λουτροπόλεως Θερμής")
     assert not same_name("Αγίου Νικολάου", "Νικολάου")
+
+
+def test_surgery_moves_to_its_village_on_the_map_only_when_unique():
+    from egsupf.surgeries import refine
+
+    base = {"kind": "Π.Ι.", "ype": 2, "regional_unit": "Χ", "municipality_listed": "Χ", "dimos_code": "6702", "municipality": "ΔΗΜΟΣ Χ", "matched_by": "community of ELSTAT", "placed": True, "note": "", "source": "", "lau_id": "", "cell": 0, "placed_by": "most populated square of its community"}
+    pts = gpd.GeoSeries(gpd.points_from_xy([25.585, 25.585], [37.076, 37.20]), crs=4326).to_crs(3035)
+    placed = pd.DataFrame([
+        dict(base, name="Π.Ι. ΑΠΕΙΡΑΝΘΟΥ", community="Απεράθου", settlement="Απεράθου", x=pts.x[0], y=pts.y[0], lon=25.585, lat=37.076),
+        dict(base, name="Π.Ι. ΚΟΡΩΝΟΥ", community="Κορώνου", settlement="Κορώνου", x=pts.x[1], y=pts.y[1], lon=25.585, lat=37.20),
+    ])
+    places = pd.DataFrame([
+        {"osm": "n1", "names": ["Απείρανθος"], "lon": 25.520, "lat": 37.072},
+        {"osm": "n2", "names": ["Κόρωνος"], "lon": 25.56, "lat": 37.17},
+        {"osm": "n3", "names": ["Κόρωνος"], "lon": 25.55, "lat": 37.13},
+        {"osm": "n4", "names": ["Απείρανθος"], "lon": 26.5, "lat": 37.07},
+    ])
+    r = refine(placed, places)
+    assert r.loc[0, "osm"] == "n1" and r.loc[0, "lon"] == 25.520 and r.loc[0, "placed_by"] == "settlement on OpenStreetMap"
+    assert r.loc[1, "osm"] == "" and r.loc[1, "lon"] == 25.585
+    near = gpd.GeoSeries(gpd.points_from_xy([25.521], [37.071]), crs=4326).to_crs(3035)
+    other = pd.DataFrame({"x": [near.x[0]], "y": [near.y[0]], "dimos_code": ["9999"]})
+    assert refine(placed, places, cells=other).loc[0, "osm"] == ""
+    same = other.assign(dimos_code="6702")
+    assert refine(placed, places, cells=same).loc[0, "osm"] == "n1"

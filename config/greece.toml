@@ -140,7 +140,7 @@ pages = [
   "https://www.2dype.gov.gr/stoicheia-epikoinonias-domon-armodiotitas-2is-ype/",
   "https://www.dypethessaly.gr/primarycare",
 ]
-sha256 = "7c350326b215218506434fc063e396e0d59c2fc5ca5b2b7cedd7f7df25db97b4"
+sha256 = "d0c776440f33bd4c019e072111d30509d5220a6cb99b10ee64e6191b2b684687"
 minutes = 20
 share = 0.85
 elstat_count = 1430

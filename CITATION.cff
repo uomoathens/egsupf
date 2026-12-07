@@ -7,7 +7,7 @@ authors:
     given-names: Dimitrios
     affiliation: "National Technical University of Athens"
     orcid: "https://orcid.org/0009-0006-3644-4561"
-version: 0.16.1
+version: 0.16.2
 date-released: 2026-12-07
 repository-code: "https://github.com/uomoathens/egsupf"
 keywords:
