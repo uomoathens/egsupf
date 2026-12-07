@@ -731,6 +731,40 @@ def test_disaster_refuses_a_network_that_ignores_the_closure():
         verify_closure(probes, "http://base", "http://scen", lambda u: {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 8]}}]}]})
 
 
+def test_disaster_counts_no_route_answered_with_http_400_as_closed():
+    import http.server
+    import threading
+
+    from egsupf.disaster import verify_closure
+
+    answers = {"/base": (200, {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 1, 2, 8]}}]}]}), "/noroute": (400, {"code": "NoRoute", "message": "Impossible route between points"}), "/nosegment": (400, {"code": "NoSegment", "message": "Could not find a matching segment"}), "/bad": (400, {"code": "InvalidQuery", "message": "Query string malformed"})}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            code, body = answers["/" + self.path.split("/")[1]]
+            data = json.dumps(body).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    root = f"http://127.0.0.1:{server.server_port}"
+    probes = [[1, 2, 22.0, 39.5, 22.01, 39.5]]
+    try:
+        assert verify_closure(probes, root + "/base", root + "/noroute") == {"tested": 1, "avoided": 1}
+        assert verify_closure(probes, root + "/base", root + "/nosegment") == {"tested": 1, "avoided": 1}
+        with pytest.raises(Exception):
+            verify_closure(probes, root + "/base", root + "/bad")
+    finally:
+        server.shutdown()
+
+
 def test_fire_area_follows_dates_and_regions(tmp_path):
     from shapely.geometry import box as b
 

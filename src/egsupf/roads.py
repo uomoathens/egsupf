@@ -1,4 +1,5 @@
 import json
+import urllib.error
 import urllib.request
 
 import numpy as np
@@ -8,6 +9,21 @@ def http_json(url: str, timeout: int = 300) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "egsupf-research"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def osrm_json(url: str, timeout: int = 300) -> dict:
+    try:
+        return http_json(url, timeout)
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        try:
+            body = json.loads(e.read().decode("utf-8"))
+        except ValueError:
+            raise e
+        if body.get("code") in {"NoRoute", "NoSegment"}:
+            return body
+        raise
 
 
 def _coords(points) -> str:

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from egsupf import __version__
-from egsupf.roads import drive_minutes, http_json
+from egsupf.roads import drive_minutes, http_json, osrm_json
 
 DRIVABLE = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "living_street"}
 
@@ -217,7 +217,7 @@ def closures(cfg: dict, paths: dict, pbf: Path, work: Path) -> dict:
     return out
 
 
-def verify_closure(probes: list, base: str, service: str, get=http_json) -> dict:
+def verify_closure(probes: list, base: str, service: str, get=osrm_json) -> dict:
     tested, avoided = 0, 0
     for a, b, lon1, lat1, lon2, lat2 in probes:
         q = f"/route/v1/driving/{lon1:.7f},{lat1:.7f};{lon2:.7f},{lat2:.7f}?overview=false&annotations=nodes&continue_straight=true"
@@ -229,9 +229,11 @@ def verify_closure(probes: list, base: str, service: str, get=http_json) -> dict
             continue
         tested += 1
         r1 = get(service.rstrip("/") + q)
-        if r1.get("code") != "Ok":
+        if r1.get("code") in {"NoRoute", "NoSegment"}:
             avoided += 1
             continue
+        if r1.get("code") != "Ok":
+            raise RuntimeError(f"the routing service of the event answered {r1.get('code')}: {r1.get('message')}")
         n1 = [n for leg in r1["routes"][0]["legs"] for n in leg["annotation"]["nodes"]]
         if not any((n1[i], n1[i + 1]) in {(a, b), (b, a)} for i in range(len(n1) - 1)):
             avoided += 1

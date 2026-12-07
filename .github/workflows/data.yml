@@ -138,7 +138,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           cp -r results/data "$RUNNER_TEMP/out/data"
           if [ -d results/plan ]; then cp -r results/plan "$RUNNER_TEMP/out/plan"; fi
-          if [ "$DISASTER_OK" = "true" ]; then cp -r results/disaster "$RUNNER_TEMP/out/disaster"; fi
+          if [ "$DISASTER_OK" = "true" ]; then cp -r results/disaster "$RUNNER_TEMP/out/disaster"; elif [ -f results/disaster/last-run.log ]; then cp results/disaster/last-run.log "$RUNNER_TEMP/out/disaster-failed.log"; fi
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin main
             git reset --hard origin/main
@@ -147,6 +147,7 @@ jobs:
             cp -r "$RUNNER_TEMP/out/data" results/data
             if [ -d "$RUNNER_TEMP/out/plan" ]; then rm -rf results/plan; cp -r "$RUNNER_TEMP/out/plan" results/plan; fi
             if [ -d "$RUNNER_TEMP/out/disaster" ]; then rm -rf results/disaster; cp -r "$RUNNER_TEMP/out/disaster" results/disaster; fi
+            if [ -f "$RUNNER_TEMP/out/disaster-failed.log" ]; then mkdir -p results/disaster; cp "$RUNNER_TEMP/out/disaster-failed.log" results/disaster/last-run.log; fi
             git add -A results
             if git diff --cached --quiet; then
               echo "No change in results"
