@@ -6,8 +6,8 @@
       "url": "https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg",
       "sha256": "3d7199c0b88040785d609dcf69ade80cf0843941b6deff4aa714a442c72f2dd6",
       "bytes": 64643072,
-      "retrieved_at": "2026-12-07T14:02:39+00:00",
-      "seconds": 3.5
+      "retrieved_at": "2026-12-07T14:37:18+00:00",
+      "seconds": 2.5
     },
     {
       "key": "regions",
@@ -15,8 +15,8 @@
       "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson",
       "sha256": "554336d416056abcd1d6f3239e3d5893560ca180056971557403c6fd8ff66d2c",
       "bytes": 28176705,
-      "retrieved_at": "2026-12-07T14:02:42+00:00",
-      "seconds": 2.2
+      "retrieved_at": "2026-12-07T14:37:19+00:00",
+      "seconds": 1.7
     },
     {
       "key": "grid",
@@ -24,8 +24,8 @@
       "url": "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip",
       "sha256": "18a467e3d96b71dd89f0440cc184751bded45721cdff8ba778ece79d7a4f5843",
       "bytes": 566125577,
-      "retrieved_at": "2026-12-07T14:03:11+00:00",
-      "seconds": 27.7
+      "retrieved_at": "2026-12-07T14:37:44+00:00",
+      "seconds": 22.8
     },
     {
       "key": "hospitals",
@@ -33,8 +33,8 @@
       "url": "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv",
       "sha256": "37edfccff7f15a64e5369b3dde0a83148f1026cf47e1604cfa302467d1130f39",
       "bytes": 206895,
-      "retrieved_at": "2026-12-07T14:03:16+00:00",
-      "seconds": 0.9
+      "retrieved_at": "2026-12-07T14:37:49+00:00",
+      "seconds": 0.7
     },
     {
       "key": "schools",
@@ -42,8 +42,8 @@
       "url": "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv",
       "sha256": "48659dd445375248045c3984267721290af95208aad0ed8fabefb437d376e0dc",
       "bytes": 2102099,
-      "retrieved_at": "2026-12-07T14:03:18+00:00",
-      "seconds": 1.3
+      "retrieved_at": "2026-12-07T14:37:50+00:00",
+      "seconds": 1.0
     },
     {
       "key": "roads",
@@ -52,23 +52,24 @@
       "file": "greece-261206.osm.pbf",
       "sha256": "6304295f3fe2be1b9ac484fba63189c364cc04d24a161d87f1ea001837bd3008",
       "bytes": 343761259,
-      "retrieved_at": "2026-12-07T13:58:34+00:00"
+      "retrieved_at": "2026-12-07T14:33:04+00:00"
     },
     {
       "key": "health_centres",
-      "name": "Official lists of health centres of the Health Regions (1η, 2η, 3η, 4η, 6η and 7η ΥΠΕ), retrieved 7 December 2026",
+      "name": "Official lists of health centres of the seven Health Regions (ΥΠΕ) of the Ministry of Health, retrieved 7 December 2026",
       "url": "https://github.com/uomoathens/egsupf/blob/main/data/reference/health-centres-official.xlsx",
       "pages": [
         "https://www.1dype.gov.gr/%cf%80%ce%b5%ce%b4%cf%85/",
         "https://www.2dype.gov.gr/health_centers/",
         "https://www.3ype.gr/foreis-ygeias-ypiresies-ygeias/protovathmia-frontida-ygeias/kentra-ygeias/",
         "https://www.4ype.gr/p-f-y/stoicheia-epikoinonias-kentron-ygeias-tomy/",
+        "https://www.dypethessaly.gr/primarycare",
         "https://www.dypede.gr/kentra-ygeias/",
         "https://www.7ype.gov.gr/ky/"
       ],
-      "sha256": "23f5f6230fbdc4d99ca847eadc83338600ecf87f12ad6b86bfd65f20bae3df2f",
-      "bytes": 26982,
-      "retrieved_at": "2026-12-07T14:04:36+00:00",
+      "sha256": "5e2217eaa57d25a41418930846f5571111f267aabafe0ce9ecf98194d5b3f4d5",
+      "bytes": 30602,
+      "retrieved_at": "2026-12-07T14:39:19+00:00",
       "seconds": 0.0,
       "copy_in_repository": "/home/runner/work/egsupf/egsupf/data/reference/health-centres-official.xlsx"
     },
@@ -78,7 +79,7 @@
       "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-c/phase-c.xlsx",
       "sha256": "62c1eb74e53a10e0d4faedfb510764f5dc6d97edc467708db65e52fcd80639ed",
       "bytes": 245266,
-      "retrieved_at": "2026-12-07T14:07:01+00:00",
+      "retrieved_at": "2026-12-07T14:42:29+00:00",
       "seconds": 0.3
     },
     {
@@ -87,8 +88,8 @@
       "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/cells.gpkg",
       "sha256": "344b7719c8e7e13933a02aa0ab12d748b3d1fd125e6a1f3035f1bf1f2d1167ab",
       "bytes": 3653632,
-      "retrieved_at": "2026-12-07T14:07:02+00:00",
-      "seconds": 0.6
+      "retrieved_at": "2026-12-07T14:42:29+00:00",
+      "seconds": 0.3
     },
     {
       "key": "admin",
@@ -96,7 +97,7 @@
       "url": "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx",
       "sha256": "7bca25fef57294a7b9a75531658d530187622e03e084460082de3d6be79d5534",
       "bytes": 1157685,
-      "retrieved_at": "2026-12-07T14:07:22+00:00",
+      "retrieved_at": "2026-12-07T14:42:49+00:00",
       "seconds": 0.0,
       "copy_in_repository": "/home/runner/work/egsupf/egsupf/data/reference/MON_PLI_DHM_OIKISN_2021.xlsx",
       "note": "the official server refused the download (could not download https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx: HTTP Error 403: Forbidden); the identical official file kept in the repository was used"

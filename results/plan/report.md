@@ -37,6 +37,33 @@ With 20 units, 151,570 of the 318,782 older people and children beyond reach (47
 | 19 | Καλπακίου | Παρακαλάμου | Ioannina | 4,611 | 3,763 | 46.2 % |
 | 20 | Μαχαιρά | Αστακού | Aitoloakarnania | 4,299 | 3,154 | 47.5 % |
 
+## First care within 30 minutes
+
+The plan above counts only hospitals as care. Version 0.12.0 also plans for first care: a square is already served when a Health Centre or a public general hospital is within 30 minutes by road, using the Health Centres of the official lists in the regions that passed the check against ELSTAT. In those regions 114,952 older people and children live beyond 30 minutes of first care. With 20 new units placed the same way, 34,162 of them (29.7 %) would be brought within reach. The units are in the sheet Plan first care of the workbook.
+
+| Unit | Place | Municipality | Regional unit | People brought within reach | Cumulative share |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Θεολόγου | Ψαχνών | Evvoia | 4,029 | 3.5 % |
+| 2 | Νέας Κορώνης | Μεσσήνης | Lakonia, Messinia | 2,639 | 5.8 % |
+| 3 | Αντιμαχείας | Κω | Kalymnos, Karpathos, Kasos, Kos, Rodos | 2,547 | 8.0 % |
+| 4 | Τριφυλλίου | Αλεξανδρούπολης | Evros | 2,314 | 10.0 % |
+| 5 | Νέων Ρόδων | Ιερισσού | Chalkidiki | 2,300 | 12.0 % |
+| 6 | Γενναδίου | Ρόδου | Kalymnos, Karpathos, Kasos, Kos, Rodos | 1,646 | 13.5 % |
+| 7 | Λόφου | Ελασσόνος | Larisa | 1,614 | 14.9 % |
+| 8 | Μεσοχωρίων | Καρύστου | Evvoia | 1,602 | 16.3 % |
+| 9 | Μεταξάδων | Διδυμοτείχου | Evros | 1,448 | 17.5 % |
+| 10 | Σπετσων | Σπετσων | Peiraias, Nisoi | 1,418 | 18.8 % |
+| 11 | Καλάμου | Μαρκοπούλου Ωρωπού | Anatoliki Attiki | 1,365 | 19.9 % |
+| 12 | Ορεινής | Πλατάνου | Ileia | 1,357 | 21.1 % |
+| 13 | Βλαχέρνης | Τριπόλεως | Argolida, Arkadia | 1,302 | 22.3 % |
+| 14 | Νέου Αργυρίου | Ραπτοπούλου | Evrytania | 1,268 | 23.4 % |
+| 15 | Σταυροχωρίου | Ιεράπετρας | Lasithi | 1,263 | 24.5 % |
+| 16 | Πορου | Πορου | Peiraias, Nisoi | 1,228 | 25.5 % |
+| 17 | Συκέας | Νέου Μαρμαρά | Chalkidiki | 1,227 | 26.6 % |
+| 18 | Ακραιφνίου | Ορχομενού | Voiotia | 1,222 | 27.7 % |
+| 19 | Αλοννησου | Αλοννησου | Magnisia, Sporades | 1,208 | 28.7 % |
+| 20 | Καλλιθέας | Ερατεινής | Fokida | 1,165 | 29.7 % |
+
 ## Who is left
 
 66,943 of the people beyond reach live where no road leads to a hospital, mostly on islands. A unit there helps only the people it can reach by road, so small islands rarely enter the plan; for them the answer is a unit on the island itself, a planned sea or air transfer, or both, and the workbook lists them in the sheet Islands.

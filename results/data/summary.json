@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.11.0",
-  "generated_at": "2026-12-07T14:07:23+00:00",
+  "egsupf_version": "0.12.0",
+  "generated_at": "2026-12-07T14:42:50+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -62,7 +62,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261206.osm.pbf",
-    "retrieved_at": "2026-12-07T13:58:34+00:00",
+    "retrieved_at": "2026-12-07T14:33:04+00:00",
     "cells_routed": 29539,
     "cells_without_route": 1510,
     "median_snap_m": 91.19047539
@@ -125,8 +125,8 @@
   "primary": {
     "used": true,
     "minutes": 30,
-    "centres_found": 293,
-    "centres_used": 267,
+    "centres_found": 313,
+    "centres_used": 312,
     "regions_accepted": [
       "EL30",
       "EL41",
@@ -136,8 +136,10 @@
       "EL52",
       "EL53",
       "EL54",
+      "EL61",
       "EL62",
       "EL63",
+      "EL64",
       "EL65"
     ],
     "regions_checked": 13,
@@ -147,8 +149,8 @@
         "region": "Attiki",
         "region_el": "Αττική",
         "elstat_2024": 57,
-        "found_on_map": 57,
-        "difference": 0,
+        "found_on_map": 58,
+        "difference": 1,
         "allowed": 9,
         "accepted": true
       },
@@ -227,10 +229,10 @@
         "region": "Thessalia",
         "region_el": "Θεσσαλία",
         "elstat_2024": 21,
-        "found_on_map": 11,
-        "difference": -10,
+        "found_on_map": 21,
+        "difference": 0,
         "allowed": 3,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL62",
@@ -257,10 +259,10 @@
         "region": "Sterea Ellada",
         "region_el": "Στερεά Ελλάδα",
         "elstat_2024": 23,
-        "found_on_map": 14,
-        "difference": -9,
+        "found_on_map": 23,
+        "difference": 0,
         "allowed": 3,
-        "accepted": false
+        "accepted": true
       },
       {
         "nuts2": "EL65",
@@ -273,11 +275,11 @@
         "accepted": true
       }
     ],
-    "vulnerable_checked": 3329748.0,
-    "underserved": 82436.0,
-    "source": "Health centres (Κέντρα Υγείας) from the official lists of the Health Regions (ΥΠΕ) of the Ministry of Health, placed with OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0; where no official list could be read, health centres as mapped in OpenStreetMap; used only in regions where their number agrees with ELSTAT",
+    "vulnerable_checked": 3791774.0,
+    "underserved": 114952.0,
+    "source": "Health centres (Κέντρα Υγείας) from the official lists of the seven Health Regions (ΥΠΕ) of the Ministry of Health, placed with OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0; used only in regions where their number agrees with ELSTAT",
     "elstat_source": "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5",
-    "official_source": "Official lists of health centres of the Health Regions (1η, 2η, 3η, 4η, 6η and 7η ΥΠΕ), retrieved 7 December 2026",
+    "official_source": "Official lists of health centres of the seven Health Regions (ΥΠΕ) of the Ministry of Health, retrieved 7 December 2026",
     "official_regions": [
       "EL30",
       "EL41",
@@ -287,20 +289,22 @@
       "EL52",
       "EL53",
       "EL54",
+      "EL61",
       "EL62",
       "EL63",
+      "EL64",
       "EL65"
     ],
     "official_left_out": [
       "Κέντρο Υγείας Καρυών Αγίου Όρους (nan)"
     ],
-    "centres_official": 267,
-    "centres_openstreetmap": 26,
+    "centres_official": 312,
+    "centres_openstreetmap": 1,
     "placed_by": {
-      "openstreetmap": 119,
+      "openstreetmap": 120,
       "health region map": 91,
-      "town": 59,
-      "address": 24
+      "town": 73,
+      "address": 29
     }
   },
   "preflight": [

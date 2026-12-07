@@ -9,36 +9,36 @@ Obtaining file:///home/runner/work/egsupf/egsupf
   Installing backend dependencies: finished with status 'done'
   Preparing editable metadata (pyproject.toml): started
   Preparing editable metadata (pyproject.toml): finished with status 'done'
-Requirement already satisfied: numpy>=1.24 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (2.5.5)
-Requirement already satisfied: openpyxl>=3.1 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (3.1.5)
-Requirement already satisfied: pandas>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (3.1.2)
-Requirement already satisfied: scipy>=1.11 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (1.18.1)
-Requirement already satisfied: osmium>=4.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (4.3.2)
-Requirement already satisfied: geopandas>=1.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (1.2.1)
-Requirement already satisfied: pyogrio>=0.9 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (0.13.0)
-Requirement already satisfied: pyproj>=3.6 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (3.8.0)
-Requirement already satisfied: shapely>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.11.0) (2.2.0)
-Requirement already satisfied: packaging in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from geopandas>=1.0->egsupf==0.11.0) (26.4)
-Requirement already satisfied: et-xmlfile in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from openpyxl>=3.1->egsupf==0.11.0) (2.0.0)
-Requirement already satisfied: requests in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from osmium>=4.0->egsupf==0.11.0) (2.34.2)
-Requirement already satisfied: python-dateutil>=2.9.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pandas>=2->egsupf==0.11.0) (4.0.0)
-Requirement already satisfied: certifi in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pyogrio>=0.9->egsupf==0.11.0) (2026.11.20)
-Requirement already satisfied: tzdata in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from python-dateutil>=2.9.0->pandas>=2->egsupf==0.11.0) (2026.6)
-Requirement already satisfied: charset_normalizer<4,>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.11.0) (3.5.3)
-Requirement already satisfied: idna<4,>=2.5 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.11.0) (3.21)
-Requirement already satisfied: urllib3<3,>=1.26 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.11.0) (2.8.0)
+Requirement already satisfied: numpy>=1.24 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (2.5.5)
+Requirement already satisfied: openpyxl>=3.1 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (3.1.5)
+Requirement already satisfied: pandas>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (3.1.2)
+Requirement already satisfied: scipy>=1.11 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (1.18.1)
+Requirement already satisfied: osmium>=4.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (4.3.2)
+Requirement already satisfied: geopandas>=1.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (1.2.1)
+Requirement already satisfied: pyogrio>=0.9 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (0.13.0)
+Requirement already satisfied: pyproj>=3.6 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (3.8.0)
+Requirement already satisfied: shapely>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.12.0) (2.2.0)
+Requirement already satisfied: packaging in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from geopandas>=1.0->egsupf==0.12.0) (26.4)
+Requirement already satisfied: et-xmlfile in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from openpyxl>=3.1->egsupf==0.12.0) (2.0.0)
+Requirement already satisfied: requests in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from osmium>=4.0->egsupf==0.12.0) (2.34.2)
+Requirement already satisfied: python-dateutil>=2.9.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pandas>=2->egsupf==0.12.0) (4.0.0)
+Requirement already satisfied: certifi in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pyogrio>=0.9->egsupf==0.12.0) (2026.11.20)
+Requirement already satisfied: tzdata in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from python-dateutil>=2.9.0->pandas>=2->egsupf==0.12.0) (2026.6)
+Requirement already satisfied: charset_normalizer<4,>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.12.0) (3.5.3)
+Requirement already satisfied: idna<4,>=2.5 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.12.0) (3.21)
+Requirement already satisfied: urllib3<3,>=1.26 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from requests->osmium>=4.0->egsupf==0.12.0) (2.8.0)
 Building wheels for collected packages: egsupf
   Building editable for egsupf (pyproject.toml): started
   Building editable for egsupf (pyproject.toml): finished with status 'done'
-  Created wheel for egsupf: filename=egsupf-0.11.0-py3-none-any.whl size=9595 sha256=fb7722f2f0f329ddb122b99b4fbfea8354935b1b4ad50607d3eaf9c8854d122c
-  Stored in directory: /tmp/pip-ephem-wheel-cache-du3gm1b9/wheels/b3/8a/b2/021a2eeb3483544ead0ea851b8a19f8c9149b6b89e005028fc
+  Created wheel for egsupf: filename=egsupf-0.12.0-py3-none-any.whl size=9931 sha256=9a2297ae57cbb67bbe8a35e939be2d742e1f7cb3005224e6496fec5b4300e604
+  Stored in directory: /tmp/pip-ephem-wheel-cache-wc6t3ik0/wheels/b3/8a/b2/021a2eeb3483544ead0ea851b8a19f8c9149b6b89e005028fc
 Successfully built egsupf
 Installing collected packages: egsupf
   Attempting uninstall: egsupf
-    Found existing installation: egsupf 0.11.0
-    Uninstalling egsupf-0.11.0:
-      Successfully uninstalled egsupf-0.11.0
-Successfully installed egsupf-0.11.0
+    Found existing installation: egsupf 0.12.0
+    Uninstalling egsupf-0.12.0:
+      Successfully uninstalled egsupf-0.12.0
+Successfully installed egsupf-0.12.0
 downloaded flood: 60,071,936 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg
 downloaded effis: 262,822,600 bytes from https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip
 downloaded nuts: 28,176,705 bytes from https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson
@@ -49,295 +49,295 @@ disaster fire_evia_2021: 519.8 km², 153465 road segments closed, 2,367 km
 disaster fire_evros_2023: 966.1 km², 84507 road segments closed, 2,199 km
 disaster fire_rhodes_2023: 186.7 km², 19009 road segments closed, 482 km
 disaster fire_attica_2024: 109.7 km², 25850 road segments closed, 470 km
-[2026-12-07T14:16:51] [info] Loaded /data/closed.csv with 141720values
-[2026-12-07T14:16:51] [info] In total loaded 1 file(s) with a total of 141720 unique values
-[2026-12-07T14:16:52] [info] Used 24584084 speeds from LUA profile or input map
-[2026-12-07T14:16:52] [info] Used 59364 speeds from /data/closed.csv
-[2026-12-07T14:16:52] [warn] Speed values were used to update 59364 segments for 'routability' profile
-[2026-12-07T14:16:52] [info] Updating segment data took 1160.73ms.
-[2026-12-07T14:16:52] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:16:53] [info] Done reading edges in 1949.31ms.
-[2026-12-07T14:16:55] [info] Loaded edge based graph: 11942606 edges, 3102407 nodes
-[2026-12-07T14:16:55] [info] Loading partition data took 3.84412 seconds
-[2026-12-07T14:17:01] [info] Cells customization took 5.98884 seconds
-[2026-12-07T14:17:01] [info] Cells statistics per level
-[2026-12-07T14:17:01] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:17:01] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:17:01] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:17:01] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:17:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:17:01] [warn] Level 1 unreachable boundary nodes per cell: 0.00761205 sources, 0.0345167 destinations
-[2026-12-07T14:17:01] [warn] Level 2 unreachable boundary nodes per cell: 0.0225499 sources, 0.0797918 destinations
-[2026-12-07T14:17:01] [warn] Level 3 unreachable boundary nodes per cell: 0.0789474 sources, 0.184211 destinations
-[2026-12-07T14:17:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:17:01] [warn] Level 1 unreachable boundary nodes per cell: 0.0521688 sources, 0.0645055 destinations
-[2026-12-07T14:17:01] [warn] Level 2 unreachable boundary nodes per cell: 0.3634 sources, 0.313964 destinations
-[2026-12-07T14:17:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:17:01] [warn] Level 3 unreachable boundary nodes per cell: 1.5 sources, 1.47368 destinations
-[2026-12-07T14:17:01] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:17:01] [warn] Level 1 unreachable boundary nodes per cell: 0.0954787 sources, 0.0924601 destinations
-[2026-12-07T14:17:01] [warn] Level 2 unreachable boundary nodes per cell: 0.629662 sources, 0.493495 destinations
-[2026-12-07T14:17:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:17:01] [warn] Level 3 unreachable boundary nodes per cell: 2.03947 sources, 1.76316 destinations
-[2026-12-07T14:17:01] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:17:01] [warn] Level 1 unreachable boundary nodes per cell: 0.022508 sources, 0.0725769 destinations
-[2026-12-07T14:17:01] [warn] Level 2 unreachable boundary nodes per cell: 0.207285 sources, 0.492628 destinations
-[2026-12-07T14:17:01] [warn] Level 3 unreachable boundary nodes per cell: 3.13158 sources, 5.15789 destinations
-[2026-12-07T14:17:01] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:17:01] [info] MLD customization writing took 0.669245 seconds
-[2026-12-07T14:17:02] [info] Graph writing took 0.288021 seconds
-[2026-12-07T14:17:02] [info] RAM: peak bytes used: 971300864
-3c3f68289d7e52444ad519ed0421fcc53cef3b5e81aa35ec9a519e5d976667fc
+[2026-12-07T14:53:25] [info] Loaded /data/closed.csv with 141720values
+[2026-12-07T14:53:25] [info] In total loaded 1 file(s) with a total of 141720 unique values
+[2026-12-07T14:53:26] [info] Used 24584084 speeds from LUA profile or input map
+[2026-12-07T14:53:26] [info] Used 59364 speeds from /data/closed.csv
+[2026-12-07T14:53:26] [warn] Speed values were used to update 59364 segments for 'routability' profile
+[2026-12-07T14:53:26] [info] Updating segment data took 1191.63ms.
+[2026-12-07T14:53:26] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:53:26] [info] Done reading edges in 1774.62ms.
+[2026-12-07T14:53:28] [info] Loaded edge based graph: 11942606 edges, 3102407 nodes
+[2026-12-07T14:53:28] [info] Loading partition data took 3.81965 seconds
+[2026-12-07T14:53:35] [info] Cells customization took 6.48133 seconds
+[2026-12-07T14:53:35] [info] Cells statistics per level
+[2026-12-07T14:53:35] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:53:35] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:53:35] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:53:35] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:53:35] [info] Unreachable nodes statistics per level
+[2026-12-07T14:53:35] [warn] Level 1 unreachable boundary nodes per cell: 0.00761255 sources, 0.034519 destinations
+[2026-12-07T14:53:35] [warn] Level 2 unreachable boundary nodes per cell: 0.0225499 sources, 0.0797918 destinations
+[2026-12-07T14:53:35] [warn] Level 3 unreachable boundary nodes per cell: 0.0789474 sources, 0.184211 destinations
+[2026-12-07T14:53:35] [info] Unreachable nodes statistics per level
+[2026-12-07T14:53:35] [warn] Level 1 unreachable boundary nodes per cell: 0.0521722 sources, 0.0645098 destinations
+[2026-12-07T14:53:35] [warn] Level 2 unreachable boundary nodes per cell: 0.3634 sources, 0.313964 destinations
+[2026-12-07T14:53:35] [warn] Level 3 unreachable boundary nodes per cell: 1.5 sources, 1.47368 destinations
+[2026-12-07T14:53:35] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:53:35] [info] Unreachable nodes statistics per level
+[2026-12-07T14:53:35] [warn] Level 1 unreachable boundary nodes per cell: 0.095485 sources, 0.0924662 destinations
+[2026-12-07T14:53:35] [warn] Level 2 unreachable boundary nodes per cell: 0.629662 sources, 0.493495 destinations
+[2026-12-07T14:53:35] [warn] Level 3 unreachable boundary nodes per cell: 2.03947 sources, 1.76316 destinations
+[2026-12-07T14:53:35] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:53:35] [info] Unreachable nodes statistics per level
+[2026-12-07T14:53:35] [warn] Level 1 unreachable boundary nodes per cell: 0.0225095 sources, 0.0725817 destinations
+[2026-12-07T14:53:35] [warn] Level 2 unreachable boundary nodes per cell: 0.207285 sources, 0.492628 destinations
+[2026-12-07T14:53:35] [warn] Level 3 unreachable boundary nodes per cell: 3.13158 sources, 5.15789 destinations
+[2026-12-07T14:53:35] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:53:35] [info] MLD customization writing took 0.570611 seconds
+[2026-12-07T14:53:36] [info] Graph writing took 0.267424 seconds
+[2026-12-07T14:53:36] [info] RAM: peak bytes used: 971165696
+240304131bf96218e3a826e52ea8b2ffe369c0ee22d40370278a333d247d1c5a
 disaster daniel_standing: closure checked on 40 roads, all avoided
 disaster daniel_standing: 5275 squares routed, 0 hospitals inside
 osrm-daniel_standing
-[2026-12-07T14:18:09] [info] Loaded /data/closed.csv with 262730values
-[2026-12-07T14:18:09] [info] In total loaded 1 file(s) with a total of 262730 unique values
-[2026-12-07T14:18:09] [warn] Speed values were used to update 130680 segments for 'routability' profile
-[2026-12-07T14:18:09] [info] Used 24512768 speeds from LUA profile or input map
-[2026-12-07T14:18:09] [info] Used 130680 speeds from /data/closed.csv
-[2026-12-07T14:18:10] [info] Updating segment data took 1154.44ms.
-[2026-12-07T14:18:10] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:18:10] [info] Done reading edges in 1764.91ms.
-[2026-12-07T14:18:12] [info] Loaded edge based graph: 11870444 edges, 3102407 nodes
-[2026-12-07T14:18:12] [info] Loading partition data took 3.65073 seconds
-[2026-12-07T14:18:18] [info] Cells customization took 5.94378 seconds
-[2026-12-07T14:18:18] [info] Cells statistics per level
-[2026-12-07T14:18:18] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:18:18] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:18:18] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:18:18] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:18:18] [info] Unreachable nodes statistics per level
-[2026-12-07T14:18:18] [warn] Level 1 unreachable boundary nodes per cell: 0.0139117 sources, 0.0788109 destinations
-[2026-12-07T14:18:18] [warn] Level 2 unreachable boundary nodes per cell: 0.0424978 sources, 0.142238 destinations
-[2026-12-07T14:18:18] [info] Unreachable nodes statistics per level
-[2026-12-07T14:18:18] [warn] Level 3 unreachable boundary nodes per cell: 0.105263 sources, 0.394737 destinations
-[2026-12-07T14:18:18] [warn] Level 1 unreachable boundary nodes per cell: 0.0579434 sources, 0.108275 destinations
-[2026-12-07T14:18:18] [warn] Level 2 unreachable boundary nodes per cell: 0.379879 sources, 0.373807 destinations
-[2026-12-07T14:18:18] [info] Unreachable nodes statistics per level
-[2026-12-07T14:18:18] [warn] Level 3 unreachable boundary nodes per cell: 1.52632 sources, 1.67105 destinations
-[2026-12-07T14:18:18] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:18:18] [warn] Level 1 unreachable boundary nodes per cell: 0.101253 sources, 0.136229 destinations
-[2026-12-07T14:18:18] [warn] Level 2 unreachable boundary nodes per cell: 0.646141 sources, 0.553339 destinations
-[2026-12-07T14:18:18] [warn] Level 3 unreachable boundary nodes per cell: 2.06579 sources, 1.96053 destinations
-[2026-12-07T14:18:18] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:18:18] [info] Unreachable nodes statistics per level
-[2026-12-07T14:18:18] [warn] Level 1 unreachable boundary nodes per cell: 0.0288077 sources, 0.116871 destinations
-[2026-12-07T14:18:18] [warn] Level 2 unreachable boundary nodes per cell: 0.227233 sources, 0.555074 destinations
-[2026-12-07T14:18:18] [warn] Level 3 unreachable boundary nodes per cell: 3.15789 sources, 5.36842 destinations
-[2026-12-07T14:18:18] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:18:18] [info] MLD customization writing took 0.548114 seconds
-[2026-12-07T14:18:19] [info] Graph writing took 0.348709 seconds
-[2026-12-07T14:18:19] [info] RAM: peak bytes used: 969949184
-c8ba8215b1100274870c55233e72d4bbe26c1ac0eb9dbe287fc0503a010acfe3
+[2026-12-07T14:54:48] [info] Loaded /data/closed.csv with 262730values
+[2026-12-07T14:54:48] [info] In total loaded 1 file(s) with a total of 262730 unique values
+[2026-12-07T14:54:49] [info] Used 24512768 speeds from LUA profile or input map
+[2026-12-07T14:54:49] [info] Used 130680 speeds from /data/closed.csv
+[2026-12-07T14:54:49] [warn] Speed values were used to update 130680 segments for 'routability' profile
+[2026-12-07T14:54:49] [info] Updating segment data took 1119.53ms.
+[2026-12-07T14:54:49] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:54:50] [info] Done reading edges in 1730.68ms.
+[2026-12-07T14:54:52] [info] Loaded edge based graph: 11870444 edges, 3102407 nodes
+[2026-12-07T14:54:52] [info] Loading partition data took 3.74154 seconds
+[2026-12-07T14:54:58] [info] Cells customization took 6.4098 seconds
+[2026-12-07T14:54:58] [info] Cells statistics per level
+[2026-12-07T14:54:58] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:54:58] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:54:58] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:54:58] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:54:58] [info] Unreachable nodes statistics per level
+[2026-12-07T14:54:58] [warn] Level 1 unreachable boundary nodes per cell: 0.0139126 sources, 0.0788161 destinations
+[2026-12-07T14:54:58] [warn] Level 2 unreachable boundary nodes per cell: 0.0424978 sources, 0.142238 destinations
+[2026-12-07T14:54:58] [warn] Level 3 unreachable boundary nodes per cell: 0.105263 sources, 0.394737 destinations
+[2026-12-07T14:54:58] [info] Unreachable nodes statistics per level
+[2026-12-07T14:54:58] [warn] Level 1 unreachable boundary nodes per cell: 0.0579472 sources, 0.108282 destinations
+[2026-12-07T14:54:58] [warn] Level 2 unreachable boundary nodes per cell: 0.379879 sources, 0.373807 destinations
+[2026-12-07T14:54:58] [warn] Level 3 unreachable boundary nodes per cell: 1.52632 sources, 1.67105 destinations
+[2026-12-07T14:54:58] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:54:58] [info] Unreachable nodes statistics per level
+[2026-12-07T14:54:58] [warn] Level 1 unreachable boundary nodes per cell: 0.10126 sources, 0.136238 destinations
+[2026-12-07T14:54:58] [warn] Level 2 unreachable boundary nodes per cell: 0.646141 sources, 0.553339 destinations
+[2026-12-07T14:54:58] [info] Unreachable nodes statistics per level
+[2026-12-07T14:54:58] [warn] Level 3 unreachable boundary nodes per cell: 2.06579 sources, 1.96053 destinations
+[2026-12-07T14:54:58] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:54:58] [warn] Level 1 unreachable boundary nodes per cell: 0.0288096 sources, 0.116879 destinations
+[2026-12-07T14:54:58] [warn] Level 2 unreachable boundary nodes per cell: 0.227233 sources, 0.555074 destinations
+[2026-12-07T14:54:58] [warn] Level 3 unreachable boundary nodes per cell: 3.15789 sources, 5.36842 destinations
+[2026-12-07T14:54:58] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:54:59] [info] MLD customization writing took 0.568755 seconds
+[2026-12-07T14:54:59] [info] Graph writing took 0.264734 seconds
+[2026-12-07T14:54:59] [info] RAM: peak bytes used: 969748480
+6ac9fa95c942cea70355f4b550fae93b91aa0aef495ef075e7fddae5969d6b69
 disaster daniel_observed: closure checked on 40 roads, all avoided
 disaster daniel_observed: 5275 squares routed, 0 hospitals inside
 osrm-daniel_observed
-[2026-12-07T14:18:54] [info] Loaded /data/closed.csv with 142776values
-[2026-12-07T14:18:54] [info] In total loaded 1 file(s) with a total of 142776 unique values
-[2026-12-07T14:18:55] [info] Used 24583592 speeds from LUA profile or input map
-[2026-12-07T14:18:55] [info] Used 59856 speeds from /data/closed.csv
-[2026-12-07T14:18:55] [warn] Speed values were used to update 59856 segments for 'routability' profile
-[2026-12-07T14:18:55] [info] Updating segment data took 1216.15ms.
-[2026-12-07T14:18:55] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:18:56] [info] Done reading edges in 1807.65ms.
-[2026-12-07T14:18:57] [info] Loaded edge based graph: 11942356 edges, 3102407 nodes
-[2026-12-07T14:18:57] [info] Loading partition data took 3.72218 seconds
-[2026-12-07T14:19:03] [info] Cells customization took 5.99265 seconds
-[2026-12-07T14:19:03] [info] Cells statistics per level
-[2026-12-07T14:19:03] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:19:03] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:19:03] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:19:03] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:19:03] [info] Unreachable nodes statistics per level
-[2026-12-07T14:19:03] [warn] Level 1 unreachable boundary nodes per cell: 0.00794015 sources, 0.0350417 destinations
-[2026-12-07T14:19:03] [warn] Level 2 unreachable boundary nodes per cell: 0.0234172 sources, 0.0806592 destinations
-[2026-12-07T14:19:03] [info] Unreachable nodes statistics per level
-[2026-12-07T14:19:03] [warn] Level 3 unreachable boundary nodes per cell: 0.0789474 sources, 0.184211 destinations
-[2026-12-07T14:19:03] [warn] Level 1 unreachable boundary nodes per cell: 0.0524969 sources, 0.0650305 destinations
-[2026-12-07T14:19:03] [warn] Level 2 unreachable boundary nodes per cell: 0.364267 sources, 0.314831 destinations
-[2026-12-07T14:19:03] [info] Unreachable nodes statistics per level
-[2026-12-07T14:19:03] [warn] Level 3 unreachable boundary nodes per cell: 1.5 sources, 1.47368 destinations
-[2026-12-07T14:19:03] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:19:03] [warn] Level 1 unreachable boundary nodes per cell: 0.0958068 sources, 0.0929851 destinations
-[2026-12-07T14:19:03] [warn] Level 2 unreachable boundary nodes per cell: 0.630529 sources, 0.494363 destinations
-[2026-12-07T14:19:03] [info] Unreachable nodes statistics per level
-[2026-12-07T14:19:03] [warn] Level 3 unreachable boundary nodes per cell: 2.03947 sources, 1.76316 destinations
-[2026-12-07T14:19:03] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:19:03] [warn] Level 1 unreachable boundary nodes per cell: 0.0228361 sources, 0.0731019 destinations
-[2026-12-07T14:19:03] [warn] Level 2 unreachable boundary nodes per cell: 0.208153 sources, 0.493495 destinations
-[2026-12-07T14:19:03] [warn] Level 3 unreachable boundary nodes per cell: 3.13158 sources, 5.15789 destinations
-[2026-12-07T14:19:03] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:19:04] [info] MLD customization writing took 0.504116 seconds
-[2026-12-07T14:19:04] [info] Graph writing took 0.394785 seconds
-[2026-12-07T14:19:04] [info] RAM: peak bytes used: 971522048
-e3e1ba32f3725b8f1cd711d33710270e824eb7ebe21994d74a1fc8345c0abde1
+[2026-12-07T14:55:37] [info] Loaded /data/closed.csv with 142776values
+[2026-12-07T14:55:37] [info] In total loaded 1 file(s) with a total of 142776 unique values
+[2026-12-07T14:55:37] [warn] Speed values were used to update 59856 segments for 'routability' profile
+[2026-12-07T14:55:37] [info] Used 24583592 speeds from LUA profile or input map
+[2026-12-07T14:55:37] [info] Used 59856 speeds from /data/closed.csv
+[2026-12-07T14:55:38] [info] Updating segment data took 1252.24ms.
+[2026-12-07T14:55:38] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:55:38] [info] Done reading edges in 1831.37ms.
+[2026-12-07T14:55:40] [info] Loaded edge based graph: 11942356 edges, 3102407 nodes
+[2026-12-07T14:55:40] [info] Loading partition data took 3.86276 seconds
+[2026-12-07T14:55:47] [info] Cells customization took 6.45781 seconds
+[2026-12-07T14:55:47] [info] Cells statistics per level
+[2026-12-07T14:55:47] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:55:47] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:55:47] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:55:47] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:55:47] [info] Unreachable nodes statistics per level
+[2026-12-07T14:55:47] [warn] Level 1 unreachable boundary nodes per cell: 0.00794067 sources, 0.035044 destinations
+[2026-12-07T14:55:47] [warn] Level 2 unreachable boundary nodes per cell: 0.0234172 sources, 0.0806592 destinations
+[2026-12-07T14:55:47] [warn] Level 3 unreachable boundary nodes per cell: 0.0789474 sources, 0.184211 destinations
+[2026-12-07T14:55:47] [info] Unreachable nodes statistics per level
+[2026-12-07T14:55:47] [warn] Level 1 unreachable boundary nodes per cell: 0.0525003 sources, 0.0650348 destinations
+[2026-12-07T14:55:47] [warn] Level 2 unreachable boundary nodes per cell: 0.364267 sources, 0.314831 destinations
+[2026-12-07T14:55:47] [info] Unreachable nodes statistics per level
+[2026-12-07T14:55:47] [warn] Level 3 unreachable boundary nodes per cell: 1.5 sources, 1.47368 destinations
+[2026-12-07T14:55:47] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:55:47] [warn] Level 1 unreachable boundary nodes per cell: 0.0958131 sources, 0.0929912 destinations
+[2026-12-07T14:55:47] [warn] Level 2 unreachable boundary nodes per cell: 0.630529 sources, 0.494363 destinations
+[2026-12-07T14:55:47] [warn] Level 3 unreachable boundary nodes per cell: 2.03947 sources, 1.76316 destinations
+[2026-12-07T14:55:47] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:55:47] [info] Unreachable nodes statistics per level
+[2026-12-07T14:55:47] [warn] Level 1 unreachable boundary nodes per cell: 0.0228376 sources, 0.0731067 destinations
+[2026-12-07T14:55:47] [warn] Level 2 unreachable boundary nodes per cell: 0.208153 sources, 0.493495 destinations
+[2026-12-07T14:55:47] [warn] Level 3 unreachable boundary nodes per cell: 3.13158 sources, 5.15789 destinations
+[2026-12-07T14:55:47] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:55:47] [info] MLD customization writing took 0.559249 seconds
+[2026-12-07T14:55:48] [info] Graph writing took 0.36469 seconds
+[2026-12-07T14:55:48] [info] RAM: peak bytes used: 971247616
+a880a97fa8f7152b6fdac2babda1a1a8be5535ac16cd59412ae16d755a5fba1f
 disaster daniel_maximum: closure checked on 40 roads, all avoided
 disaster daniel_maximum: 5725 squares routed, 0 hospitals inside
 osrm-daniel_maximum
-[2026-12-07T14:20:35] [info] Loaded /data/closed.csv with 306916values
-[2026-12-07T14:20:35] [info] In total loaded 1 file(s) with a total of 306916 unique values
-[2026-12-07T14:20:35] [info] Used 24568298 speeds from LUA profile or input map
-[2026-12-07T14:20:35] [info] Used 75150 speeds from /data/closed.csv
-[2026-12-07T14:20:35] [warn] Speed values were used to update 75150 segments for 'routability' profile
-[2026-12-07T14:20:36] [info] Updating segment data took 1151.12ms.
-[2026-12-07T14:20:36] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:20:36] [info] Done reading edges in 1757.07ms.
-[2026-12-07T14:20:38] [info] Loaded edge based graph: 11972416 edges, 3102407 nodes
-[2026-12-07T14:20:38] [info] Loading partition data took 3.64914 seconds
-[2026-12-07T14:20:44] [info] Cells customization took 6.04902 seconds
-[2026-12-07T14:20:44] [info] Cells statistics per level
-[2026-12-07T14:20:44] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:20:44] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:20:44] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:20:44] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:20:44] [info] Unreachable nodes statistics per level
-[2026-12-07T14:20:44] [warn] Level 1 unreachable boundary nodes per cell: 0.000656211 sources, 0.0106306 destinations
-[2026-12-07T14:20:44] [warn] Level 2 unreachable boundary nodes per cell: 0.00173461 sources, 0.0190807 destinations
-[2026-12-07T14:20:44] [info] Unreachable nodes statistics per level
-[2026-12-07T14:20:44] [warn] Level 1 unreachable boundary nodes per cell: 0.0459348 sources, 0.0410788 destinations
-[2026-12-07T14:20:44] [warn] Level 2 unreachable boundary nodes per cell: 0.348656 sources, 0.256722 destinations
-[2026-12-07T14:20:44] [info] Unreachable nodes statistics per level
-[2026-12-07T14:20:44] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.30263 destinations
-[2026-12-07T14:20:44] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:20:44] [warn] Level 1 unreachable boundary nodes per cell: 0.0893759 sources, 0.069099 destinations
-[2026-12-07T14:20:44] [warn] Level 2 unreachable boundary nodes per cell: 0.615785 sources, 0.436253 destinations
-[2026-12-07T14:20:44] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.59211 destinations
-[2026-12-07T14:20:44] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:20:44] [info] Unreachable nodes statistics per level
-[2026-12-07T14:20:44] [warn] Level 1 unreachable boundary nodes per cell: 0.0155522 sources, 0.0486909 destinations
-[2026-12-07T14:20:44] [warn] Level 2 unreachable boundary nodes per cell: 0.18647 sources, 0.431917 destinations
-[2026-12-07T14:20:44] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.97368 destinations
-[2026-12-07T14:20:44] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:20:44] [info] MLD customization writing took 0.543544 seconds
-[2026-12-07T14:20:45] [info] Graph writing took 0.282807 seconds
-[2026-12-07T14:20:45] [info] RAM: peak bytes used: 971907072
-5b4381d48f5a24187e7de45ed718b58fb0e3e573f662cd3a97f7250d166aaac3
+[2026-12-07T14:57:23] [info] Loaded /data/closed.csv with 306916values
+[2026-12-07T14:57:23] [info] In total loaded 1 file(s) with a total of 306916 unique values
+[2026-12-07T14:57:24] [info] Used 24568298 speeds from LUA profile or input map
+[2026-12-07T14:57:24] [info] Used 75150 speeds from /data/closed.csv
+[2026-12-07T14:57:24] [warn] Speed values were used to update 75150 segments for 'routability' profile
+[2026-12-07T14:57:25] [info] Updating segment data took 1217.29ms.
+[2026-12-07T14:57:25] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:57:25] [info] Done reading edges in 1818.85ms.
+[2026-12-07T14:57:27] [info] Loaded edge based graph: 11972416 edges, 3102407 nodes
+[2026-12-07T14:57:27] [info] Loading partition data took 3.86061 seconds
+[2026-12-07T14:57:33] [info] Cells customization took 6.54141 seconds
+[2026-12-07T14:57:33] [info] Cells statistics per level
+[2026-12-07T14:57:33] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:57:33] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:57:33] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:57:33] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:57:33] [info] Unreachable nodes statistics per level
+[2026-12-07T14:57:33] [warn] Level 1 unreachable boundary nodes per cell: 0.000656254 sources, 0.0106313 destinations
+[2026-12-07T14:57:33] [warn] Level 2 unreachable boundary nodes per cell: 0.00173461 sources, 0.0190807 destinations
+[2026-12-07T14:57:33] [info] Unreachable nodes statistics per level
+[2026-12-07T14:57:33] [warn] Level 1 unreachable boundary nodes per cell: 0.0459378 sources, 0.0410815 destinations
+[2026-12-07T14:57:33] [warn] Level 2 unreachable boundary nodes per cell: 0.348656 sources, 0.256722 destinations
+[2026-12-07T14:57:33] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.30263 destinations
+[2026-12-07T14:57:33] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:57:33] [info] Unreachable nodes statistics per level
+[2026-12-07T14:57:33] [warn] Level 1 unreachable boundary nodes per cell: 0.0893818 sources, 0.0691036 destinations
+[2026-12-07T14:57:33] [warn] Level 2 unreachable boundary nodes per cell: 0.615785 sources, 0.436253 destinations
+[2026-12-07T14:57:33] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.59211 destinations
+[2026-12-07T14:57:33] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:57:33] [info] Unreachable nodes statistics per level
+[2026-12-07T14:57:33] [warn] Level 1 unreachable boundary nodes per cell: 0.0155532 sources, 0.0486941 destinations
+[2026-12-07T14:57:33] [warn] Level 2 unreachable boundary nodes per cell: 0.18647 sources, 0.431917 destinations
+[2026-12-07T14:57:33] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.97368 destinations
+[2026-12-07T14:57:33] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:57:34] [info] MLD customization writing took 0.575824 seconds
+[2026-12-07T14:57:34] [info] Graph writing took 0.385927 seconds
+[2026-12-07T14:57:34] [info] RAM: peak bytes used: 971812864
+e6489bf9597d4849c4e378dca7458ad10aed35a8517c13ab46f3a1b5c93d2e5e
 disaster fire_evia_2021: closure checked on 40 roads, all avoided
 disaster fire_evia_2021: 3196 squares routed, 0 hospitals inside
 osrm-fire_evia_2021
-[2026-12-07T14:21:04] [info] Loaded /data/closed.csv with 169014values
-[2026-12-07T14:21:04] [info] In total loaded 1 file(s) with a total of 169014 unique values
-[2026-12-07T14:21:04] [info] Used 24600110 speeds from LUA profile or input map
-[2026-12-07T14:21:04] [info] Used 43338 speeds from /data/closed.csv
-[2026-12-07T14:21:04] [warn] Speed values were used to update 43338 segments for 'routability' profile
-[2026-12-07T14:21:05] [info] Updating segment data took 1134.79ms.
-[2026-12-07T14:21:05] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:21:05] [info] Done reading edges in 1687.51ms.
-[2026-12-07T14:21:07] [info] Loaded edge based graph: 11990624 edges, 3102407 nodes
-[2026-12-07T14:21:07] [info] Loading partition data took 3.59137 seconds
-[2026-12-07T14:21:13] [info] Cells customization took 6.04796 seconds
-[2026-12-07T14:21:13] [info] Cells statistics per level
-[2026-12-07T14:21:13] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:21:13] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:21:13] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:21:13] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:21:13] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:13] [warn] Level 1 unreachable boundary nodes per cell: 0.00104994 sources, 0.00584028 destinations
-[2026-12-07T14:21:13] [warn] Level 2 unreachable boundary nodes per cell: 0.00607112 sources, 0.0182134 destinations
-[2026-12-07T14:21:13] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:13] [warn] Level 3 unreachable boundary nodes per cell: 0 sources, 0.0131579 destinations
-[2026-12-07T14:21:13] [warn] Level 1 unreachable boundary nodes per cell: 0.046066 sources, 0.0361572 destinations
-[2026-12-07T14:21:13] [warn] Level 2 unreachable boundary nodes per cell: 0.349523 sources, 0.254987 destinations
-[2026-12-07T14:21:13] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.31579 destinations
-[2026-12-07T14:21:13] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:21:13] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:13] [warn] Level 1 unreachable boundary nodes per cell: 0.0894416 sources, 0.0641774 destinations
-[2026-12-07T14:21:13] [warn] Level 2 unreachable boundary nodes per cell: 0.615785 sources, 0.434519 destinations
-[2026-12-07T14:21:13] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:13] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.60526 destinations
-[2026-12-07T14:21:13] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:21:13] [warn] Level 1 unreachable boundary nodes per cell: 0.0159459 sources, 0.0439005 destinations
-[2026-12-07T14:21:13] [warn] Level 2 unreachable boundary nodes per cell: 0.190807 sources, 0.431049 destinations
-[2026-12-07T14:21:13] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.98684 destinations
-[2026-12-07T14:21:13] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:21:14] [info] MLD customization writing took 0.54756 seconds
-[2026-12-07T14:21:14] [info] Graph writing took 0.347595 seconds
-[2026-12-07T14:21:14] [info] RAM: peak bytes used: 972259328
-bf6e7827557a962f8a595bea46633031565ed2eee07965363743cb72ad6ed503
+[2026-12-07T14:57:54] [info] Loaded /data/closed.csv with 169014values
+[2026-12-07T14:57:54] [info] In total loaded 1 file(s) with a total of 169014 unique values
+[2026-12-07T14:57:55] [info] Used 24600110 speeds from LUA profile or input map
+[2026-12-07T14:57:55] [info] Used 43338 speeds from /data/closed.csv
+[2026-12-07T14:57:55] [warn] Speed values were used to update 43338 segments for 'routability' profile
+[2026-12-07T14:57:56] [info] Updating segment data took 1211.28ms.
+[2026-12-07T14:57:56] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:57:56] [info] Done reading edges in 1907.65ms.
+[2026-12-07T14:57:58] [info] Loaded edge based graph: 11990624 edges, 3102407 nodes
+[2026-12-07T14:57:58] [info] Loading partition data took 3.9433 seconds
+[2026-12-07T14:58:05] [info] Cells customization took 6.54309 seconds
+[2026-12-07T14:58:05] [info] Cells statistics per level
+[2026-12-07T14:58:05] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:58:05] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:58:05] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:58:05] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:58:05] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:05] [warn] Level 1 unreachable boundary nodes per cell: 0.00105001 sources, 0.00584066 destinations
+[2026-12-07T14:58:05] [warn] Level 2 unreachable boundary nodes per cell: 0.00607112 sources, 0.0182134 destinations
+[2026-12-07T14:58:05] [warn] Level 3 unreachable boundary nodes per cell: 0 sources, 0.0131579 destinations
+[2026-12-07T14:58:05] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:05] [warn] Level 1 unreachable boundary nodes per cell: 0.046069 sources, 0.0361596 destinations
+[2026-12-07T14:58:05] [warn] Level 2 unreachable boundary nodes per cell: 0.349523 sources, 0.254987 destinations
+[2026-12-07T14:58:05] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:05] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.31579 destinations
+[2026-12-07T14:58:05] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:05] [warn] Level 1 unreachable boundary nodes per cell: 0.0894474 sources, 0.0641816 destinations
+[2026-12-07T14:58:05] [warn] Level 2 unreachable boundary nodes per cell: 0.615785 sources, 0.434519 destinations
+[2026-12-07T14:58:05] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.60526 destinations
+[2026-12-07T14:58:05] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:05] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:05] [warn] Level 1 unreachable boundary nodes per cell: 0.015947 sources, 0.0439034 destinations
+[2026-12-07T14:58:05] [warn] Level 2 unreachable boundary nodes per cell: 0.190807 sources, 0.431049 destinations
+[2026-12-07T14:58:05] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.98684 destinations
+[2026-12-07T14:58:05] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:58:05] [info] MLD customization writing took 0.586553 seconds
+[2026-12-07T14:58:05] [info] Graph writing took 0.264009 seconds
+[2026-12-07T14:58:05] [info] RAM: peak bytes used: 972197888
+22c80689f56c9df2f0ccaebc866ec13beae20967aa02bbcae9b3bef88569881f
 disaster fire_evros_2023: closure checked on 40 roads, all avoided
 disaster fire_evros_2023: 795 squares routed, 0 hospitals inside
 osrm-fire_evros_2023
-[2026-12-07T14:21:28] [info] Loaded /data/closed.csv with 38018values
-[2026-12-07T14:21:28] [info] In total loaded 1 file(s) with a total of 38018 unique values
-[2026-12-07T14:21:29] [info] Used 24631918 speeds from LUA profile or input map
-[2026-12-07T14:21:29] [info] Used 11530 speeds from /data/closed.csv
-[2026-12-07T14:21:29] [warn] Speed values were used to update 11530 segments for 'routability' profile
-[2026-12-07T14:21:29] [info] Updating segment data took 1034.91ms.
-[2026-12-07T14:21:29] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:21:30] [info] Done reading edges in 1560.42ms.
-[2026-12-07T14:21:32] [info] Loaded edge based graph: 11994998 edges, 3102407 nodes
-[2026-12-07T14:21:32] [info] Loading partition data took 3.47314 seconds
-[2026-12-07T14:21:38] [info] Cells customization took 6.06715 seconds
-[2026-12-07T14:21:38] [info] Cells statistics per level
-[2026-12-07T14:21:38] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:21:38] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:21:38] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:21:38] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:21:38] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:38] [warn] Level 1 unreachable boundary nodes per cell: 0.000393727 sources, 0.00301857 destinations
-[2026-12-07T14:21:38] [warn] Level 2 unreachable boundary nodes per cell: 0.000867303 sources, 0.00607112 destinations
-[2026-12-07T14:21:38] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:38] [warn] Level 1 unreachable boundary nodes per cell: 0.0456723 sources, 0.0334668 destinations
-[2026-12-07T14:21:38] [warn] Level 2 unreachable boundary nodes per cell: 0.347788 sources, 0.243712 destinations
-[2026-12-07T14:21:38] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:38] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.30263 destinations
-[2026-12-07T14:21:38] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:21:38] [warn] Level 1 unreachable boundary nodes per cell: 0.0891135 sources, 0.061487 destinations
-[2026-12-07T14:21:38] [warn] Level 2 unreachable boundary nodes per cell: 0.614918 sources, 0.423244 destinations
-[2026-12-07T14:21:38] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.59211 destinations
-[2026-12-07T14:21:38] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:21:38] [info] Unreachable nodes statistics per level
-[2026-12-07T14:21:38] [warn] Level 1 unreachable boundary nodes per cell: 0.0152897 sources, 0.0410788 destinations
-[2026-12-07T14:21:38] [warn] Level 2 unreachable boundary nodes per cell: 0.185603 sources, 0.418907 destinations
-[2026-12-07T14:21:38] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.97368 destinations
-[2026-12-07T14:21:38] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:21:38] [info] MLD customization writing took 0.499607 seconds
-[2026-12-07T14:21:39] [info] Graph writing took 0.373617 seconds
-[2026-12-07T14:21:39] [info] RAM: peak bytes used: 972472320
-84a2998e7ffa3281052355f43d6a81f35dec6831243ce3c86470edb6e9873fc0
+[2026-12-07T14:58:20] [info] Loaded /data/closed.csv with 38018values
+[2026-12-07T14:58:20] [info] In total loaded 1 file(s) with a total of 38018 unique values
+[2026-12-07T14:58:21] [info] Used 24631918 speeds from LUA profile or input map
+[2026-12-07T14:58:21] [info] Used 11530 speeds from /data/closed.csv
+[2026-12-07T14:58:21] [warn] Speed values were used to update 11530 segments for 'routability' profile
+[2026-12-07T14:58:21] [info] Updating segment data took 1122.53ms.
+[2026-12-07T14:58:21] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:58:22] [info] Done reading edges in 1656.8ms.
+[2026-12-07T14:58:24] [info] Loaded edge based graph: 11994998 edges, 3102407 nodes
+[2026-12-07T14:58:24] [info] Loading partition data took 3.71937 seconds
+[2026-12-07T14:58:30] [info] Cells customization took 6.55331 seconds
+[2026-12-07T14:58:30] [info] Cells statistics per level
+[2026-12-07T14:58:30] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:58:30] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:58:30] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:58:30] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:58:30] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:30] [warn] Level 1 unreachable boundary nodes per cell: 0.000393752 sources, 0.00301877 destinations
+[2026-12-07T14:58:30] [warn] Level 2 unreachable boundary nodes per cell: 0.000867303 sources, 0.00607112 destinations
+[2026-12-07T14:58:30] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:30] [warn] Level 1 unreachable boundary nodes per cell: 0.0456753 sources, 0.033469 destinations
+[2026-12-07T14:58:30] [warn] Level 2 unreachable boundary nodes per cell: 0.347788 sources, 0.243712 destinations
+[2026-12-07T14:58:30] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.30263 destinations
+[2026-12-07T14:58:30] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:30] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:30] [warn] Level 1 unreachable boundary nodes per cell: 0.0891193 sources, 0.061491 destinations
+[2026-12-07T14:58:30] [warn] Level 2 unreachable boundary nodes per cell: 0.614918 sources, 0.423244 destinations
+[2026-12-07T14:58:30] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.59211 destinations
+[2026-12-07T14:58:30] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:30] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:30] [warn] Level 1 unreachable boundary nodes per cell: 0.0152907 sources, 0.0410815 destinations
+[2026-12-07T14:58:30] [warn] Level 2 unreachable boundary nodes per cell: 0.185603 sources, 0.418907 destinations
+[2026-12-07T14:58:30] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 4.97368 destinations
+[2026-12-07T14:58:30] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:58:31] [info] MLD customization writing took 0.494328 seconds
+[2026-12-07T14:58:31] [info] Graph writing took 0.26347 seconds
+[2026-12-07T14:58:31] [info] RAM: peak bytes used: 972320768
+1e908c30aad471badb754b2e1c68d2ecd9228d6ea071b04cac4e8a2cf73a5ac6
 disaster fire_rhodes_2023: closure checked on 40 roads, all avoided
 disaster fire_rhodes_2023: 324 squares routed, 0 hospitals inside
 osrm-fire_rhodes_2023
-[2026-12-07T14:21:52] [info] Loaded /data/closed.csv with 51700values
-[2026-12-07T14:21:52] [info] In total loaded 1 file(s) with a total of 51700 unique values
-[2026-12-07T14:21:52] [warn] Speed values were used to update 20784 segments for 'routability' profile
-[2026-12-07T14:21:52] [info] Used 24622664 speeds from LUA profile or input map
-[2026-12-07T14:21:52] [info] Used 20784 speeds from /data/closed.csv
-[2026-12-07T14:21:53] [info] Updating segment data took 1081.25ms.
-[2026-12-07T14:21:53] [info] In total loaded 0 file(s) with a total of 0 unique values
-[2026-12-07T14:21:53] [info] Done reading edges in 1862.71ms.
-[2026-12-07T14:21:55] [info] Loaded edge based graph: 11990922 edges, 3102407 nodes
-[2026-12-07T14:21:55] [info] Loading partition data took 3.80335 seconds
-[2026-12-07T14:22:01] [info] Cells customization took 6.086 seconds
-[2026-12-07T14:22:01] [info] Cells statistics per level
-[2026-12-07T14:22:01] [info] Level 1 #cells 15239 #boundary nodes 296798, sources: avg. 12, destinations: avg. 18, entries: 4704797 (37638376 bytes)
-[2026-12-07T14:22:01] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
-[2026-12-07T14:22:01] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
-[2026-12-07T14:22:01] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
-[2026-12-07T14:22:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:22:01] [warn] Level 1 unreachable boundary nodes per cell: 0.000984317 sources, 0.00702146 destinations
-[2026-12-07T14:22:01] [warn] Level 2 unreachable boundary nodes per cell: 0.00433651 sources, 0.0182134 destinations
-[2026-12-07T14:22:01] [warn] Level 3 unreachable boundary nodes per cell: 0 sources, 0.0526316 destinations
-[2026-12-07T14:22:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:22:01] [warn] Level 1 unreachable boundary nodes per cell: 0.0462629 sources, 0.0374697 destinations
-[2026-12-07T14:22:01] [warn] Level 2 unreachable boundary nodes per cell: 0.351258 sources, 0.255854 destinations
-[2026-12-07T14:22:01] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.35526 destinations
-[2026-12-07T14:22:01] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:22:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:22:01] [warn] Level 1 unreachable boundary nodes per cell: 0.0897041 sources, 0.0654899 destinations
-[2026-12-07T14:22:01] [warn] Level 2 unreachable boundary nodes per cell: 0.618387 sources, 0.435386 destinations
-[2026-12-07T14:22:01] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.64474 destinations
-[2026-12-07T14:22:01] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
-[2026-12-07T14:22:01] [info] Unreachable nodes statistics per level
-[2026-12-07T14:22:01] [warn] Level 1 unreachable boundary nodes per cell: 0.0158803 sources, 0.0450817 destinations
-[2026-12-07T14:22:01] [warn] Level 2 unreachable boundary nodes per cell: 0.189072 sources, 0.431049 destinations
-[2026-12-07T14:22:01] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 5.02632 destinations
-[2026-12-07T14:22:01] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
-[2026-12-07T14:22:02] [info] MLD customization writing took 0.54151 seconds
-[2026-12-07T14:22:02] [info] Graph writing took 0.254332 seconds
-[2026-12-07T14:22:02] [info] RAM: peak bytes used: 972201984
-cf0c2c846c948f6ff45540bb6b30797dc04b27ed6c680848b69bd85e6925933b
+[2026-12-07T14:58:44] [info] Loaded /data/closed.csv with 51700values
+[2026-12-07T14:58:44] [info] In total loaded 1 file(s) with a total of 51700 unique values
+[2026-12-07T14:58:45] [info] Used 24622664 speeds from LUA profile or input map
+[2026-12-07T14:58:45] [info] Used 20784 speeds from /data/closed.csv
+[2026-12-07T14:58:45] [warn] Speed values were used to update 20784 segments for 'routability' profile
+[2026-12-07T14:58:46] [info] Updating segment data took 1249.77ms.
+[2026-12-07T14:58:46] [info] In total loaded 0 file(s) with a total of 0 unique values
+[2026-12-07T14:58:46] [info] Done reading edges in 1785.76ms.
+[2026-12-07T14:58:48] [info] Loaded edge based graph: 11990922 edges, 3102407 nodes
+[2026-12-07T14:58:48] [info] Loading partition data took 3.87113 seconds
+[2026-12-07T14:58:54] [info] Cells customization took 6.5503 seconds
+[2026-12-07T14:58:54] [info] Cells statistics per level
+[2026-12-07T14:58:55] [info] Level 1 #cells 15238 #boundary nodes 296773, sources: avg. 12, destinations: avg. 18, entries: 4704542 (37636336 bytes)
+[2026-12-07T14:58:55] [info] Level 2 #cells 1153 #boundary nodes 37886, sources: avg. 21, destinations: avg. 30, entries: 971307 (7770456 bytes)
+[2026-12-07T14:58:55] [info] Level 3 #cells 76 #boundary nodes 4218, sources: avg. 36, destinations: avg. 50, entries: 177122 (1416976 bytes)
+[2026-12-07T14:58:55] [info] Level 4 #cells 3 #boundary nodes 111, sources: avg. 25, destinations: avg. 34, entries: 4070 (32560 bytes)
+[2026-12-07T14:58:55] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:55] [warn] Level 1 unreachable boundary nodes per cell: 0.000984381 sources, 0.00702192 destinations
+[2026-12-07T14:58:55] [warn] Level 2 unreachable boundary nodes per cell: 0.00433651 sources, 0.0182134 destinations
+[2026-12-07T14:58:55] [warn] Level 3 unreachable boundary nodes per cell: 0 sources, 0.0526316 destinations
+[2026-12-07T14:58:55] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:55] [warn] Level 1 unreachable boundary nodes per cell: 0.0462659 sources, 0.0374721 destinations
+[2026-12-07T14:58:55] [warn] Level 2 unreachable boundary nodes per cell: 0.351258 sources, 0.255854 destinations
+[2026-12-07T14:58:55] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:55] [warn] Level 3 unreachable boundary nodes per cell: 1.46053 sources, 1.35526 destinations
+[2026-12-07T14:58:55] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:55] [warn] Level 1 unreachable boundary nodes per cell: 0.0897099 sources, 0.0654942 destinations
+[2026-12-07T14:58:55] [warn] Level 2 unreachable boundary nodes per cell: 0.618387 sources, 0.435386 destinations
+[2026-12-07T14:58:55] [info] Unreachable nodes statistics per level
+[2026-12-07T14:58:55] [warn] Level 3 unreachable boundary nodes per cell: 2 sources, 1.64474 destinations
+[2026-12-07T14:58:55] [warn] Level 4 unreachable boundary nodes per cell: 1.66667 sources, 1.33333 destinations
+[2026-12-07T14:58:55] [warn] Level 1 unreachable boundary nodes per cell: 0.0158813 sources, 0.0450847 destinations
+[2026-12-07T14:58:55] [warn] Level 2 unreachable boundary nodes per cell: 0.189072 sources, 0.431049 destinations
+[2026-12-07T14:58:55] [warn] Level 3 unreachable boundary nodes per cell: 3.05263 sources, 5.02632 destinations
+[2026-12-07T14:58:55] [warn] Level 4 unreachable boundary nodes per cell: 8.33333 sources, 10.6667 destinations
+[2026-12-07T14:58:55] [info] MLD customization writing took 0.556862 seconds
+[2026-12-07T14:58:55] [info] Graph writing took 0.261081 seconds
+[2026-12-07T14:58:55] [info] RAM: peak bytes used: 972267520
+39a8b4a039d4068f07496f73c16a629a48abb49943295751eac4be7286220895
 disaster fire_attica_2024: closure checked on 40 roads, all avoided
 disaster fire_attica_2024: 2354 squares routed, 0 hospitals inside
 osrm-fire_attica_2024
