@@ -55,6 +55,7 @@ jobs:
           docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/greece.osm.pbf
           docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/greece.osrm
           docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/greece.osrm
+          sudo chmod -R a+rX "$RUNNER_TEMP/osrm"
           docker run -d --name osrm -p 5000:5000 -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 1000 /data/greece.osrm
           for i in $(seq 1 60); do
             if curl -fs "http://localhost:5000/nearest/v1/driving/23.727500,37.983800" > /dev/null; then
@@ -116,7 +117,7 @@ jobs:
               done
               egsupf disaster-route --config config/greece.toml --results results/data --work "$W" --scenario "$key" --service "http://localhost:$port" --base "$EGSUPF_OSRM"
               docker rm -f "osrm-$key"
-              rm -rf "$W/$key/net"
+              sudo rm -rf "$W/$key/net"
               port=$((port + 1))
             done < "$W/scenarios.txt"
             egsupf disaster --config config/greece.toml --results results/data --work "$W" --base "$EGSUPF_OSRM" --out results/disaster
