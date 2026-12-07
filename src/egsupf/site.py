@@ -1,3 +1,4 @@
+import gzip
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,14 +49,15 @@ def build_data(results: Path) -> dict:
     ccodes = sorted(cells["lau_id"].unique())
     cidx = {c: i for i, c in enumerate(ccodes)}
     cname = dict(zip(comm["lau_id"], comm["lau_name"].map(clean)))
-    island = ~np.isfinite(cells["dist_hospital_km"].fillna(np.inf).to_numpy())
+    no_land = ~np.isfinite(cells["dist_hospital_km"].fillna(np.inf).to_numpy())
+    island = ~np.isfinite(cells["drive_min_hospital"].fillna(np.inf).to_numpy()) if has_min else no_land
     rows = []
     for k in range(len(cells)):
         r = cells.iloc[k]
         rows.append([
             int(ix.iloc[k]), int(iy.iloc[k]),
-            -1 if island[k] or not has_min or not np.isfinite(r["drive_min_hospital"]) else int(round(r["drive_min_hospital"])),
-            -1 if island[k] else int(round(r["dist_hospital_km"])),
+            -1 if island[k] or not has_min else int(round(r["drive_min_hospital"])),
+            -1 if no_land[k] else int(round(r["dist_hospital_km"])),
             int(round(r["population"])), int(round(r["vulnerable"])),
             didx.get(r["dimos_code"], -1), cidx[r["lau_id"]],
         ])
@@ -157,8 +159,14 @@ def build_data(results: Path) -> dict:
     if reg_df is not None:
         for _, r in reg_df.iterrows():
             regions_list.append({"name": str(r["region"]), "munis": int(r["municipalities"]) if pd.notna(r.get("municipalities")) else None, "elstat": _num(r.get("elstat_population"), 0), "pop": _num(r["grid_population"], 0), "vul": _num(r["vulnerable"], 0), "noHosp": _num(r["population_no_hospital_on_landmass"], 0), "prio": int(r["priority_municipalities"]) if pd.notna(r.get("priority_municipalities")) else 0, "count": {s: _num(r.get(f"underserved_{s}"), 0) for s in mins + kms}, "share": {s: _num(r.get(f"share_underserved_{s}"), 4) for s in mins + kms}})
+    whatif = None
+    wpath = results.parent / "plan" / "whatif.npz"
+    if plan is not None and has_min and wpath.exists():
+        wi = ps.get("whatif", {})
+        whatif = {"thr": [int(t) for t in wi.get("thresholds", [])], "n": wi.get("candidates"), "pairs": wi.get("pairs"), "file": "whatif.bin.gz"}
     return {
-        "regions": regions_list,
+        "whatif": whatif,
+        "regions": regions_list if summary.get("admin", {}).get("used") else [],
         "plan": plan,
         "model": model,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -188,16 +196,51 @@ def build_data(results: Path) -> dict:
     }
 
 
+def whatif_bytes(results: Path) -> bytes | None:
+    import geopandas as gpd
+
+    from egsupf.plan import demand_mask
+
+    results = Path(results)
+    ppath = results.parent / "plan" / "summary.json"
+    wpath = results.parent / "plan" / "whatif.npz"
+    if not ppath.exists() or not wpath.exists():
+        return None
+    cells = gpd.read_file(results / "cells.gpkg", ignore_geometry=True)
+    if "drive_min_hospital" not in cells:
+        return None
+    thresholds = json.loads(ppath.read_text(encoding="utf-8")).get("whatif", {}).get("thresholds", [])
+    beyond = np.zeros(len(cells), dtype=np.uint8)
+    for k, t in enumerate(thresholds):
+        beyond |= (demand_mask(cells, float(t)).astype(np.uint8) << k)
+    w = np.load(wpath)
+    cand = w["candidates"].astype("<u4")
+    off = w["offsets"].astype("<u4")
+    if len(cells) >= 65536:
+        raise ValueError("the what-if file stores squares as 16-bit numbers and supports at most 65,535 squares")
+    cell = w["cells"].astype("<u2")
+    mins = w["minutes"].astype(np.uint8)
+    head = np.array([len(cand), len(cell), len(cells), len(thresholds)], dtype="<u4")
+    return gzip.compress(head.tobytes() + cand.tobytes() + off.tobytes() + cell.tobytes() + mins.tobytes() + beyond.tobytes(), 9, mtime=0)
+
+
 def render(data: dict) -> str:
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     return TEMPLATE.replace("__DATA__", payload)
 
 
 def write(results: Path, out: Path) -> Path:
-    html = render(build_data(Path(results)))
+    data = build_data(Path(results))
+    html = render(data)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    blob = whatif_bytes(Path(results)) if data.get("whatif") else None
+    target = out.parent / "whatif.bin.gz"
+    if blob:
+        target.write_bytes(blob)
+    elif target.exists():
+        target.unlink()
     return out
 
 
@@ -251,6 +294,7 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
 th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--border)}
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
 #areaBody .num th:nth-child(2),#areaBody .num td:nth-child(2){text-align:right}
+#wiTable th:nth-child(3),#wiTable td:nth-child(3){text-align:left}
 th{color:var(--text-secondary);font-weight:600}
 a{color:var(--s1)}
 ul.src{padding-left:18px;margin:6px 0}
@@ -287,6 +331,21 @@ footer{font-size:13px;color:var(--text-muted);margin-top:24px}
 </div>
 <div class="tiles" id="areaTiles" style="margin:10px 0"></div>
 <div id="areaBody"></div>
+</section>
+<section id="secWhat">
+<h2 data-t="wiH"></h2>
+<p class="lead" data-t="wiL"></p>
+<div class="controls">
+<label><span data-t="wiThrL"></span> <select id="wiThr"></select></label>
+<label><input type="checkbox" id="wiHeat" checked> <span data-t="wiHeatL"></span></label>
+<button type="button" id="wiClear" data-t="wiClear"></button>
+</div>
+<div class="tiles" id="wiTiles" style="margin:10px 0"></div>
+<div class="legend" id="wiLegend"></div>
+<div class="chart" id="wmap"><canvas id="wcv" style="cursor:crosshair"></canvas><div class="tip" id="wmapTip"></div></div>
+<p class="note" id="wiMsg"></p>
+<div id="wiList"></div>
+<p class="note" data-t="wiN"></p>
 </section>
 <section>
 <h2 data-t="checkH"></h2>
@@ -370,23 +429,23 @@ en:{lang:"Language",theme:"Theme",system:"System",light:"Light",dark:"Dark",
 title:"Who lives far from a hospital in Greece?",
 intro:"EGSUPF turns the Equity-Aware Graph Spatio-Demographic Urban Planning Framework of the book City of the Future: Data-Driven Urban Design and AI Innovation (D. Sargiotis, Springer, forthcoming) into software that runs on official data for every inhabited square kilometre of Greece. It is a companion of <a href='https://uomoathens.github.io/thrive/'>THRIVE</a>, whose results on wildfires and floods it reads, and of <a href='https://uomoathens.github.io/buaro/'>BUARO</a>, which studies heat in Attica.",
 meta:(d)=>`Results of EGSUPF ${d.version}, rebuilt ${d.generated}. Census grid ${d.grid}; ${fmt(d.cellsN)} cells of 1 km; ${fmt(d.dimoiN)} municipalities; ${fmt(d.hospitals)} public general hospitals (reference date ${d.hospitalDate}).`,
-t1:"Older people and children beyond 30 minutes",t1s:(s)=>`${pct(s)} of all residents aged 65+ or under 15`,
-t2:"Beyond 60 minutes",t3:"Residents with no hospital on their island or peninsula",t3s:"a sea crossing is needed",t4:"Priority municipalities",t4s:"top 10 % under 30, 45 and 60 minutes",
+t1:(x)=>`Older people and children beyond ${x}`,t1s:(s)=>`${pct(s)} of all residents aged 65+ or under 15`,
+t2:(x)=>`Beyond ${x}`,t3:"Residents who cannot reach a hospital without crossing the sea",t3s:"no road leads to a hospital",t4:"Priority municipalities",t4s:(x)=>`top 10 % under ${x}`,
 checkH:"The check before anything else",checkL:"The 1 km grid is summed over Greece and compared with the official census totals of ELSTAT. Nothing is built on the grid unless both totals agree within tolerance.",
 chk:["Check","EGSUPF","ELSTAT","Difference","Within tolerance"],yes:"yes",no:"no",
 verdictOk:"Both totals agree with ELSTAT, so the results below can be used.",verdictNo:"The grid does not agree with ELSTAT; the results below are not to be used.",
 mapH:"How far each square kilometre is from a hospital",mapL:"Each square is one inhabited square kilometre. Choose how to colour it. Hover for the place, the time and the people who live there.",
 view:"Show",vMin:"Minutes by road",vKm:"Straight-line kilometres",vThr:(t)=>`Beyond ${t} minutes`,
-noHospC:"No hospital on the island or peninsula",within:"Within",beyond:"Beyond",
-mapN:"Road times are the fastest car route on OpenStreetMap. Places without a hospital on their own land are shown apart, because their time depends on ferry timetables that the map does not hold.",
+noHospC:"A hospital only across the sea",within:"Within",beyond:"Beyond",
+mapN:"Road times are the fastest car route on OpenStreetMap, over roads and bridges but never by ferry, because the map does not hold ferry timetables. Places that no road connects to a hospital are shown apart.",
 barH:"Where most older people and children are beyond reach",barL:"Number of residents aged 65+ or under 15 who live beyond the chosen time from a public general hospital, and their share of all such residents of the municipality. The 20 largest are shown. A municipality marked as a priority is in the top 10 % by share under all three times, so its place does not depend on the threshold.",
 threshold:"Threshold",prio:"Priority under every threshold",other:"Other municipalities",
-tbl:["Municipality (largest community)","Regional unit","Residents","Aged 65+ or under 15","Beyond","Share beyond","No hospital on its land","Priority"],count:"Aged 65+ or under 15 beyond",
+tbl:["Municipality","Region","Residents","Aged 65+ or under 15","Beyond","Share beyond","Need a sea crossing to reach a hospital","Priority"],count:"Aged 65+ or under 15 beyond",
 sctH:"Straight line or road: how much the map changes",sctL:"Each dot is a municipality: mean straight-line distance to a hospital against mean time by road, weighted by residents. Points far above the trend are where mountains and winding roads make the trip longer than the distance suggests.",
 mainland:"Municipality",xKm:"Mean straight-line distance (km)",yMin:"Mean time by road (minutes)",
 hazH:"Where distance meets disaster: the link with THRIVE",hazL:"<a href='https://uomoathens.github.io/thrive/'>THRIVE</a> measures wildfires and the floods of Storm Daniel. Here each dot is a municipality: on the horizontal axis the hazard from THRIVE, on the vertical axis the share of older people and children beyond 45 minutes from a hospital. The top right is where both meet.",
 hazard:"Hazard",hW:(y)=>`Burnt share of the regional unit, ${y} (%)`,hF:"Residents in cells under water in Storm Daniel",yShare:"Share beyond 45 minutes (%)",
-methH:"How it was made",methL:"Population by age comes from the Eurostat census grid 2021, built from the 2021 census of ELSTAT. Hospitals are the public general hospitals that Greece reports to Eurostat. Travel times are computed inside the workflow with OSRM on the OpenStreetMap road network of Greece. A municipality is the group of local communities that share the first four digits of their ELSTAT code, and is named here after its largest community.",
+methH:"How it was made",methL:"Population by age comes from the Eurostat census grid 2021, built from the 2021 census of ELSTAT. Hospitals are the public general hospitals that Greece reports to Eurostat. Travel times are computed inside the workflow with OSRM on the OpenStreetMap road network of Greece, over roads and bridges but never by ferry. A municipality is the group of local communities that share the first four digits of their ELSTAT code, and carries its official name and Region from the ELSTAT table of the 2021 census.",
 limits:"Limits. Times assume a car and free-flowing traffic. The hospital file lists hospitals, not health centres, so it says nothing about primary care. Small counts on the grid may be adjusted by the statistical office to protect confidentiality. The ranking shows where the gap is largest; it does not say what to build. That is the next step of the framework.",
 srcH:"Sources",asTable:"Show as table",
 foot:"© 2026 Dimitrios Sargiotis. All rights reserved. Road data © OpenStreetMap contributors, ODbL 1.0.",
@@ -398,10 +457,16 @@ impH:"What drives the share beyond reach (mean contribution, percentage points)"
 sitesH:"The 20 places where a new service would reach the most older people and children",sitesL:"Places are chosen by the counted number of residents aged 65+ or under 15 within 15 km who live beyond 45 minutes, and no two places serve the same people. For the chosen place the bars show how each feature raises (right) or lowers (left) the share that the network predicts, against a typical Greek place.",
 site:"Place",reached:"Older people and children beyond 45 minutes within 15 km",shareC:"Share counted",shareP:"Share predicted",raise:"Raises the share",lower:"Lowers the share",avg:"Typical Greek place (median)",pts:"points",
 stbl:["Rank","Community","Municipality","Beyond reach","Share counted","Share predicted"],sitesMap:"Places where a new service would reach the most",
-areaH:"Your region and your municipality",areaL:"Choose a region, then a municipality. The map, the charts and the plan below follow your choice. Each region has a workbook in Greek with all its municipalities, communities and the units of the plan that serve them.",regionL:"Region",muniL:"Municipality",allGr:"All of Greece",allMun:"All municipalities",dlx:"Download the workbook of the region (Excel)",
-aRes:"Residents (ELSTAT 2021)",aBeyond:(m)=>`Aged 65+ or under 15 beyond ${m} minutes`,aNoH:"On land without a hospital",aPrio:"Priority municipalities",aMun:"Municipalities",
-mtbl:["Municipality","Residents","Aged 65+ or under 15","Beyond 45 minutes","Share","Priority"],ctbl:["Community","Aged 65+ or under 15","Beyond 45 minutes","Share"],
-worstC:"Communities where most older people and children are beyond reach",unitsHelp:"New units of the plan that would bring residents of this municipality within 45 minutes",noUnit:"No unit of the plan reaches this municipality; see the plan below for how many units it would take.",prioYes:"Priority municipality: in the top 10 % under 30, 45 and 60 minutes",
+areaH:"Your region and your municipality",areaL:"Choose a region, or go straight to a municipality. The map, the charts and the plan below follow your choice. Each region has a workbook in Greek with all its municipalities, communities and the units of the plan that serve them.",regionL:"Region",muniL:"Municipality",allGr:"All of Greece",allMun:"All municipalities",dlx:"Download the workbook of the region (Excel)",
+aRes:"Residents (ELSTAT 2021)",aBeyond:(m)=>`Aged 65+ or under 15 beyond ${m}`,aNoH:"Need a sea crossing to reach a hospital",aPrio:"Priority municipalities",aMun:"Municipalities",
+mtbl:(x)=>["Municipality","Residents","Aged 65+ or under 15",`Beyond ${x}`,"Share","Priority"],ctbl:(x)=>["Community","Aged 65+ or under 15",`Beyond ${x}`,"Share"],
+worstC:"Communities where most older people and children are beyond reach",unitsHelp:"New units of the plan that would bring residents of this municipality within 45 minutes",noUnit:"No unit of the plan reaches this municipality; see the plan below for how many units it would take.",prioYes:(x)=>`Priority municipality: in the top 10 % under ${x}`,
+wiH:"What if a new unit opened here?",wiL:"Click anywhere on the map to place a new health unit and see at once how many older people and children it would bring within reach. Place up to five and compare them. The darker squares show where a single unit would help the most.",wiThrL:"Time by road up to",wiHeatL:"Show where a unit would help most",wiClear:"Clear the units",
+wiT1:(x)=>`Older people and children brought within ${x}`,wiT1s:(n)=>`of ${fmt(n)} who are beyond it today`,wiT2r:"Of them in the region you chose",wiT2m:"Of them in the municipality you chose",wiT2:"Municipalities that gain",wiT3:"Units you are testing",
+wiHere:"A unit here",wiAlone:"On its own",wiMore:"In addition to your other units",wiClick:"Click to add it",wiRemove:"Click to remove it",wiNone:"No inhabited place near here; move closer to a village or town.",wiMax:"Five units at most; remove one to add another.",wiFail:"The road times for this tool could not be loaded.",wiStart:"Click on the map to place the first unit.",
+wiTbl:(x)=>["Unit","Place","Municipality","On its own",`Added to the units before it`,""],wiMun:(x)=>`Municipalities that gain, by people brought within ${x}`,wiMunTbl:(x)=>["Municipality","Region",`Brought within ${x}`],
+wiLegNew:"Brought within reach by your units",wiLegFar:"Still beyond reach",wiLegOk:"Already within reach",wiLegHeat:"People a unit there would bring within reach",
+wiN:"A unit here means a point of first care able to receive patients, as in the plan below. Times are by car on OpenStreetMap roads, computed for one inhabited square in every block of about 5 by 5 km, and your click is matched to the nearest of these. A unit helps only the places it can reach by road; routes never use a ferry. The numbers count residents aged 65+ or under 15 from the census grid of 2021.",
 planH:"Plan: where new health units would bring the most people within reach",planL:"Choose how many new units the health system could open (a health centre with emergency cover, an extended rural surgery or a mobile unit). The map shows the older people and children who live more than 45 minutes by road from a hospital: in blue those the units would bring within 45 minutes, in orange those still beyond reach. Units are added one at a time, each where it brings the most people not yet covered, with real road times.",
 unitsL:"New units",pBeyond:"Older people and children beyond 45 minutes today",pReached:(k)=>`Brought within 45 minutes by ${k} ${k===1?"unit":"units"}`,pLeft:"Still beyond reach",pIsl:(v)=>`of whom ${v} on land without a hospital`,
 reachedC:"Brought within reach",leftC:"Still beyond reach",unitC:"New unit",curveH:"How much each additional unit adds (share of older people and children beyond reach)",
@@ -413,23 +478,23 @@ el:{lang:"Γλώσσα",theme:"Εμφάνιση",system:"Συστήματος",l
 title:"Ποιοι ζουν μακριά από νοσοκομείο στην Ελλάδα;",
 intro:"Το EGSUPF μετατρέπει το Equity-Aware Graph Spatio-Demographic Urban Planning Framework του βιβλίου City of the Future: Data-Driven Urban Design and AI Innovation (Δ. Σαργιώτης, Springer, υπό έκδοση) σε λογισμικό που τρέχει με επίσημα δεδομένα για κάθε κατοικημένο τετραγωνικό χιλιόμετρο της Ελλάδας. Συνοδεύει το <a href='https://uomoathens.github.io/thrive/'>THRIVE</a>, του οποίου διαβάζει τα αποτελέσματα για τις πυρκαγιές και τις πλημμύρες, και το <a href='https://uomoathens.github.io/buaro/'>BUARO</a>, που μελετά τη ζέστη στην Αττική.",
 meta:(d)=>`Αποτελέσματα του EGSUPF ${d.version}, ενημέρωση ${d.generated}. Πλέγμα απογραφής ${d.grid}· ${fmt(d.cellsN)} κελιά του 1 km· ${fmt(d.dimoiN)} Δήμοι· ${fmt(d.hospitals)} δημόσια γενικά νοσοκομεία (ημερομηνία αναφοράς ${d.hospitalDate}).`,
-t1:"Ηλικιωμένοι και παιδιά πέρα από 30 λεπτά",t1s:(s)=>`το ${pct(s)} όλων των κατοίκων 65+ ή κάτω των 15`,
-t2:"Πέρα από 60 λεπτά",t3:"Κάτοικοι χωρίς νοσοκομείο στο νησί ή τη χερσόνησό τους",t3s:"χρειάζεται θαλάσσια μετάβαση",t4:"Δήμοι προτεραιότητας",t4s:"ανώτερο 10% στα 30, 45 και 60 λεπτά",
+t1:(x)=>`Ηλικιωμένοι και παιδιά πέρα από ${x}`,t1s:(s)=>`το ${pct(s)} όλων των κατοίκων 65+ ή κάτω των 15`,
+t2:(x)=>`Πέρα από ${x}`,t3:"Κάτοικοι που δεν φτάνουν σε νοσοκομείο χωρίς να περάσουν θάλασσα",t3s:"κανένας δρόμος δεν οδηγεί σε νοσοκομείο",t4:"Δήμοι προτεραιότητας",t4s:(x)=>`ανώτερο 10% στα ${x}`,
 checkH:"Ο έλεγχος πριν από κάθε άλλο",checkL:"Το πλέγμα του 1 km αθροίζεται για όλη την Ελλάδα και συγκρίνεται με τα επίσημα σύνολα της ΕΛΣΤΑΤ. Τίποτα δεν χτίζεται πάνω του αν τα δύο σύνολα δεν συμφωνούν μέσα στην ανοχή.",
 chk:["Έλεγχος","EGSUPF","ΕΛΣΤΑΤ","Διαφορά","Εντός ανοχής"],yes:"ναι",no:"όχι",
 verdictOk:"Και τα δύο σύνολα συμφωνούν με την ΕΛΣΤΑΤ, άρα τα παρακάτω αποτελέσματα μπορούν να χρησιμοποιηθούν.",verdictNo:"Το πλέγμα δεν συμφωνεί με την ΕΛΣΤΑΤ· τα παρακάτω αποτελέσματα δεν πρέπει να χρησιμοποιηθούν.",
 mapH:"Πόσο μακριά από νοσοκομείο είναι κάθε τετραγωνικό χιλιόμετρο",mapL:"Κάθε τετράγωνο είναι ένα κατοικημένο τετραγωνικό χιλιόμετρο. Επιλέξτε πώς θα χρωματιστεί. Περάστε τον δείκτη πάνω του για τον τόπο, τον χρόνο και τους κατοίκους.",
 view:"Προβολή",vMin:"Λεπτά οδικώς",vKm:"Χιλιόμετρα σε ευθεία",vThr:(t)=>`Πέρα από ${t} λεπτά`,
-noHospC:"Χωρίς νοσοκομείο στο νησί ή τη χερσόνησο",within:"Εντός",beyond:"Πέρα από",
-mapN:"Οι χρόνοι είναι η ταχύτερη διαδρομή με αυτοκίνητο στο OpenStreetMap. Οι τόποι χωρίς νοσοκομείο στη δική τους στεριά εμφανίζονται χωριστά, γιατί ο χρόνος τους εξαρτάται από δρομολόγια πλοίων που ο χάρτης δεν έχει.",
+noHospC:"Νοσοκομείο μόνο πέρα από τη θάλασσα",within:"Εντός",beyond:"Πέρα από",
+mapN:"Οι χρόνοι είναι η ταχύτερη διαδρομή με αυτοκίνητο στο OpenStreetMap, από δρόμους και γέφυρες αλλά ποτέ με πλοίο, γιατί ο χάρτης δεν έχει δρομολόγια πλοίων. Οι τόποι που κανένας δρόμος δεν τους συνδέει με νοσοκομείο εμφανίζονται χωριστά.",
 barH:"Πού βρίσκονται μακριά οι περισσότεροι ηλικιωμένοι και παιδιά",barL:"Αριθμός κατοίκων 65+ ή κάτω των 15 που ζουν πέρα από τον επιλεγμένο χρόνο από δημόσιο γενικό νοσοκομείο, και το ποσοστό τους σε όλους αυτούς τους κατοίκους του Δήμου. Εμφανίζονται οι 20 μεγαλύτεροι. Δήμος προτεραιότητας είναι όποιος βρίσκεται στο ανώτερο 10% κατά ποσοστό και στους τρεις χρόνους, ώστε η θέση του να μην εξαρτάται από το όριο.",
 threshold:"Όριο",prio:"Προτεραιότητα σε κάθε όριο",other:"Λοιποί Δήμοι",
-tbl:["Δήμος (μεγαλύτερη κοινότητα)","Περιφερειακή Ενότητα","Κάτοικοι","65+ ή κάτω των 15","Πέρα από","Ποσοστό πέρα από","Χωρίς νοσοκομείο στη στεριά του","Προτεραιότητα"],count:"65+ ή κάτω των 15 πέρα από",
+tbl:["Δήμος","Περιφέρεια","Κάτοικοι","65+ ή κάτω των 15","Πέρα από","Ποσοστό πέρα από","Χρειάζονται πλοίο για νοσοκομείο","Προτεραιότητα"],count:"65+ ή κάτω των 15 πέρα από",
 sctH:"Ευθεία ή δρόμος: πόσο αλλάζει ο χάρτης",sctL:"Κάθε κουκκίδα είναι ένας Δήμος: μέση απόσταση σε ευθεία από νοσοκομείο απέναντι στον μέσο χρόνο οδικώς, σταθμισμένα με τους κατοίκους. Όσοι βρίσκονται πολύ πάνω από την τάση είναι οι τόποι όπου τα βουνά και οι στροφές κάνουν τη διαδρομή μεγαλύτερη απ' όσο δείχνει η απόσταση.",
 mainland:"Δήμος",xKm:"Μέση απόσταση σε ευθεία (km)",yMin:"Μέσος χρόνος οδικώς (λεπτά)",
 hazH:"Όπου η απόσταση συναντά την καταστροφή: η σύνδεση με το THRIVE",hazL:"Το <a href='https://uomoathens.github.io/thrive/'>THRIVE</a> μετρά τις πυρκαγιές και τις πλημμύρες του Daniel. Κάθε κουκκίδα είναι ένας Δήμος: στον οριζόντιο άξονα ο κίνδυνος από το THRIVE, στον κάθετο το ποσοστό ηλικιωμένων και παιδιών πέρα από 45 λεπτά από νοσοκομείο. Πάνω δεξιά βρίσκονται όσοι έχουν και τα δύο.",
 hazard:"Κίνδυνος",hW:(y)=>`Καμένο ποσοστό της Περιφερειακής Ενότητας, ${y} (%)`,hF:"Κάτοικοι σε κελιά που πλημμύρισαν στον Daniel",yShare:"Ποσοστό πέρα από 45 λεπτά (%)",
-methH:"Πώς φτιάχτηκε",methL:"Ο πληθυσμός ανά ηλικία προέρχεται από το πλέγμα απογραφής 2021 της Eurostat, που βασίζεται στην απογραφή 2021 της ΕΛΣΤΑΤ. Τα νοσοκομεία είναι τα δημόσια γενικά νοσοκομεία που δηλώνει η Ελλάδα στη Eurostat. Οι χρόνοι υπολογίζονται μέσα στο workflow με το OSRM πάνω στο οδικό δίκτυο της Ελλάδας του OpenStreetMap. Δήμος είναι η ομάδα τοπικών κοινοτήτων με τα ίδια πρώτα τέσσερα ψηφία κωδικού ΕΛΣΤΑΤ, και εδώ ονομάζεται από τη μεγαλύτερη κοινότητά του.",
+methH:"Πώς φτιάχτηκε",methL:"Ο πληθυσμός ανά ηλικία προέρχεται από το πλέγμα απογραφής 2021 της Eurostat, που βασίζεται στην απογραφή 2021 της ΕΛΣΤΑΤ. Τα νοσοκομεία είναι τα δημόσια γενικά νοσοκομεία που δηλώνει η Ελλάδα στη Eurostat. Οι χρόνοι υπολογίζονται μέσα στο workflow με το OSRM πάνω στο οδικό δίκτυο της Ελλάδας του OpenStreetMap, από δρόμους και γέφυρες αλλά ποτέ με πλοίο. Δήμος είναι η ομάδα τοπικών κοινοτήτων με τα ίδια πρώτα τέσσερα ψηφία κωδικού ΕΛΣΤΑΤ, με το επίσημο όνομα και την Περιφέρειά του από τον πίνακα της απογραφής 2021 της ΕΛΣΤΑΤ.",
 limits:"Όρια. Οι χρόνοι υποθέτουν αυτοκίνητο και ελεύθερη κυκλοφορία. Το αρχείο περιέχει νοσοκομεία, όχι Κέντρα Υγείας, άρα δεν λέει τίποτα για την πρωτοβάθμια φροντίδα. Μικρές τιμές του πλέγματος μπορεί να έχουν προσαρμοστεί από τη στατιστική αρχή για λόγους εμπιστευτικότητας. Η κατάταξη δείχνει πού είναι μεγαλύτερο το κενό· δεν λέει τι να χτιστεί. Αυτό είναι το επόμενο βήμα του framework.",
 srcH:"Πηγές",asTable:"Εμφάνιση ως πίνακας",
 foot:"© 2026 Δημήτρης Σαργιώτης. Με την επιφύλαξη παντός δικαιώματος. Οδικά δεδομένα © OpenStreetMap contributors, ODbL 1.0.",
@@ -441,10 +506,16 @@ impH:"Τι οδηγεί το ποσοστό πέρα από την πρόσβα�
 sitesH:"Οι 20 τόποι όπου μια νέα υπηρεσία θα έφτανε στους περισσότερους ηλικιωμένους και παιδιά",sitesL:"Οι τόποι επιλέγονται με βάση τον καταμετρημένο αριθμό κατοίκων 65+ ή κάτω των 15 σε ακτίνα 15 km που ζουν πέρα από 45 λεπτά, και κανένας τόπος δεν εξυπηρετεί τους ίδιους ανθρώπους με άλλον. Για τον επιλεγμένο τόπο οι μπάρες δείχνουν πόσο κάθε χαρακτηριστικό ανεβάζει (δεξιά) ή κατεβάζει (αριστερά) το ποσοστό που προβλέπει το δίκτυο, σε σχέση με έναν τυπικό τόπο της Ελλάδας.",
 site:"Τόπος",reached:"Ηλικιωμένοι και παιδιά πέρα από 45 λεπτά σε ακτίνα 15 km",shareC:"Καταμετρημένο ποσοστό",shareP:"Προβλεπόμενο ποσοστό",raise:"Ανεβάζει το ποσοστό",lower:"Κατεβάζει το ποσοστό",avg:"Τυπικός τόπος της Ελλάδας (διάμεσος)",pts:"μονάδες",
 stbl:["Σειρά","Κοινότητα","Δήμος","Πέρα από την πρόσβαση","Καταμετρημένο ποσοστό","Προβλεπόμενο ποσοστό"],sitesMap:"Τόποι όπου μια νέα υπηρεσία θα έφτανε στους περισσότερους",
-areaH:"Η Περιφέρειά σας και ο Δήμος σας",areaL:"Επιλέξτε Περιφέρεια και μετά Δήμο. Ο χάρτης, τα γραφήματα και το σχέδιο παρακάτω ακολουθούν την επιλογή σας. Κάθε Περιφέρεια έχει δικό της αρχείο Excel στα Ελληνικά, με όλους τους Δήμους, τις κοινότητες και τις μονάδες του σχεδίου που τους εξυπηρετούν.",regionL:"Περιφέρεια",muniL:"Δήμος",allGr:"Όλη η Ελλάδα",allMun:"Όλοι οι Δήμοι",dlx:"Λήψη του αρχείου της Περιφέρειας (Excel)",
-aRes:"Κάτοικοι (ΕΛΣΤΑΤ 2021)",aBeyond:(m)=>`65+ ή κάτω των 15 πέρα από ${m} λεπτά`,aNoH:"Σε στεριά χωρίς νοσοκομείο",aPrio:"Δήμοι προτεραιότητας",aMun:"Δήμοι",
-mtbl:["Δήμος","Κάτοικοι","65+ ή κάτω των 15","Πέρα από 45 λεπτά","Ποσοστό","Προτεραιότητα"],ctbl:["Κοινότητα","65+ ή κάτω των 15","Πέρα από 45 λεπτά","Ποσοστό"],
-worstC:"Κοινότητες όπου οι περισσότεροι ηλικιωμένοι και παιδιά είναι μακριά",unitsHelp:"Νέες μονάδες του σχεδίου που θα έφερναν κατοίκους του Δήμου εντός 45 λεπτών",noUnit:"Καμία μονάδα του σχεδίου δεν φτάνει σε αυτόν τον Δήμο· δείτε στο σχέδιο παρακάτω πόσες μονάδες θα χρειάζονταν.",prioYes:"Δήμος προτεραιότητας: στο ανώτερο 10% στα 30, 45 και 60 λεπτά",
+areaH:"Η Περιφέρειά σας και ο Δήμος σας",areaL:"Επιλέξτε Περιφέρεια ή κατευθείαν Δήμο. Ο χάρτης, τα γραφήματα και το σχέδιο παρακάτω ακολουθούν την επιλογή σας. Κάθε Περιφέρεια έχει δικό της αρχείο Excel στα Ελληνικά, με όλους τους Δήμους, τις κοινότητες και τις μονάδες του σχεδίου που τους εξυπηρετούν.",regionL:"Περιφέρεια",muniL:"Δήμος",allGr:"Όλη η Ελλάδα",allMun:"Όλοι οι Δήμοι",dlx:"Λήψη του αρχείου της Περιφέρειας (Excel)",
+aRes:"Κάτοικοι (ΕΛΣΤΑΤ 2021)",aBeyond:(m)=>`65+ ή κάτω των 15 πέρα από ${m}`,aNoH:"Χρειάζονται πλοίο για νοσοκομείο",aPrio:"Δήμοι προτεραιότητας",aMun:"Δήμοι",
+mtbl:(x)=>["Δήμος","Κάτοικοι","65+ ή κάτω των 15",`Πέρα από ${x}`,"Ποσοστό","Προτεραιότητα"],ctbl:(x)=>["Κοινότητα","65+ ή κάτω των 15",`Πέρα από ${x}`,"Ποσοστό"],
+worstC:"Κοινότητες όπου οι περισσότεροι ηλικιωμένοι και παιδιά είναι μακριά",unitsHelp:"Νέες μονάδες του σχεδίου που θα έφερναν κατοίκους του Δήμου εντός 45 λεπτών",noUnit:"Καμία μονάδα του σχεδίου δεν φτάνει σε αυτόν τον Δήμο· δείτε στο σχέδιο παρακάτω πόσες μονάδες θα χρειάζονταν.",prioYes:(x)=>`Δήμος προτεραιότητας: στο ανώτερο 10% στα ${x}`,
+wiH:"Τι θα γινόταν αν άνοιγε εδώ μια νέα μονάδα;",wiL:"Κάντε κλικ σε οποιοδήποτε σημείο του χάρτη για να τοποθετήσετε μια νέα μονάδα υγείας και δείτε αμέσως πόσους ηλικιωμένους και πόσα παιδιά θα έφερνε εντός απόστασης. Τοποθετήστε έως πέντε και συγκρίνετέ τες. Τα πιο σκούρα τετράγωνα δείχνουν πού μία μόνο μονάδα θα βοηθούσε περισσότερο.",wiThrL:"Χρόνος οδικώς έως",wiHeatL:"Δείξε πού θα βοηθούσε περισσότερο μια μονάδα",wiClear:"Καθαρισμός μονάδων",
+wiT1:(x)=>`Ηλικιωμένοι και παιδιά που έρχονται εντός ${gen(x)}`,wiT1s:(n)=>`από ${fmt(n)} που σήμερα είναι πιο μακριά`,wiT2r:"Από αυτούς στην Περιφέρεια που επιλέξατε",wiT2m:"Από αυτούς στον Δήμο που επιλέξατε",wiT2:"Δήμοι που ωφελούνται",wiT3:"Μονάδες που δοκιμάζετε",
+wiHere:"Μονάδα εδώ",wiAlone:"Μόνη της",wiMore:"Επιπλέον των άλλων μονάδων σας",wiClick:"Κάντε κλικ για να την προσθέσετε",wiRemove:"Κάντε κλικ για να την αφαιρέσετε",wiNone:"Δεν υπάρχει κατοικημένο σημείο εδώ κοντά· πλησιάστε σε χωριό ή πόλη.",wiMax:"Έως πέντε μονάδες· αφαιρέστε μία για να προσθέσετε άλλη.",wiFail:"Δεν φορτώθηκαν οι οδικοί χρόνοι αυτού του εργαλείου.",wiStart:"Κάντε κλικ στον χάρτη για να τοποθετήσετε την πρώτη μονάδα.",
+wiTbl:(x)=>["Μονάδα","Τόπος","Δήμος","Μόνη της","Επιπλέον των προηγούμενων",""],wiMun:(x)=>`Δήμοι που ωφελούνται, με όσους έρχονται εντός ${gen(x)}`,wiMunTbl:(x)=>["Δήμος","Περιφέρεια",`Έρχονται εντός ${gen(x)}`],
+wiLegNew:"Έρχονται εντός απόστασης με τις μονάδες σας",wiLegFar:"Παραμένουν μακριά",wiLegOk:"Ήδη εντός απόστασης",wiLegHeat:"Άνθρωποι που θα έφερνε μια μονάδα εκεί",
+wiN:"Μονάδα εδώ σημαίνει σημείο πρώτης φροντίδας που μπορεί να δεχτεί ασθενείς, όπως στο σχέδιο παρακάτω. Οι χρόνοι είναι με αυτοκίνητο στους δρόμους του OpenStreetMap, υπολογισμένοι για ένα κατοικημένο τετράγωνο σε κάθε περιοχή περίπου 5 επί 5 km, και το κλικ σας αντιστοιχίζεται στο πλησιέστερο από αυτά. Μια μονάδα βοηθά μόνο όσους φτάνει οδικώς· οι διαδρομές δεν χρησιμοποιούν ποτέ πλοίο. Οι αριθμοί μετρούν κατοίκους 65+ ή κάτω των 15 από το πλέγμα της απογραφής 2021.",
 planH:"Σχέδιο: πού νέες μονάδες υγείας θα έφερναν τους περισσότερους ανθρώπους σε πρόσβαση",planL:"Επιλέξτε πόσες νέες μονάδες θα μπορούσε να ανοίξει το σύστημα υγείας (Κέντρο Υγείας με επείγοντα, ενισχυμένο περιφερειακό ιατρείο ή κινητή μονάδα). Ο χάρτης δείχνει τους ηλικιωμένους και τα παιδιά που ζουν πάνω από 45 λεπτά οδικώς από νοσοκομείο: με μπλε όσους οι μονάδες θα έφερναν εντός 45 λεπτών, με πορτοκαλί όσους μένουν μακριά. Οι μονάδες προστίθενται μία μία, η καθεμία εκεί όπου καλύπτει τους περισσότερους ακάλυπτους, με πραγματικούς χρόνους δρόμου.",
 unitsL:"Νέες μονάδες",pBeyond:"Ηλικιωμένοι και παιδιά πέρα από 45 λεπτά σήμερα",pReached:(k)=>`Εντός 45 λεπτών με ${k} ${k===1?"μονάδα":"μονάδες"}`,pLeft:"Μένουν μακριά",pIsl:(v)=>`από αυτούς ${v} σε στεριά χωρίς νοσοκομείο`,
 reachedC:"Έρχονται σε πρόσβαση",leftC:"Μένουν μακριά",unitC:"Νέα μονάδα",curveH:"Πόσο προσθέτει κάθε επιπλέον μονάδα (ποσοστό ηλικιωμένων και παιδιών πέρα από την πρόσβαση)",
@@ -467,9 +538,11 @@ function onMove(node,fn,leave){let last=null,raf=0;node.addEventListener("mousem
 function row(a,b){return `<div class="row"><span>${a}</span><span>${b}</span></div>`}
 const mid=D.mins.length?D.mins[1]:D.kms[1];
 const lab=(s)=>s.endsWith("min")?s.replace("min",L==="el"?" λεπτά":" minutes"):s.replace("km"," km");
+function gen(x){return String(x).replace(" λεπτά"," λεπτών")}
+const listLab=(f)=>{const n=f.map(x=>parseInt(x));const u=f[0]&&f[0].endsWith("min")?(L==="el"?" λεπτά":" minutes"):" km";return n.length>1?n.slice(0,-1).join(", ")+(L==="el"?" και ":" and ")+n[n.length-1]+u:n.join("")+u};
 function texts(){document.documentElement.lang=L;document.querySelectorAll("[data-t]").forEach(n=>{const v=t(n.dataset.t);if(typeof v==="string")n.innerHTML=v});document.getElementById("meta").textContent=t("meta")(D)}
 function tiles(){const pr=D.dimoi.filter(d=>d.priority).length;const a=D.mins.length?D.mins[0]:D.kms[0],c=D.mins.length?D.mins[2]:D.kms[2];
-const items=[[t("t1"),fmt(D.under[a]),t("t1s")(D.underShare[a])],[t("t2"),fmt(D.under[c]),pct(D.underShare[c])],[t("t3"),fmt(D.noHosp),t("t3s")],[t("t4"),fmt(pr),t("t4s")]];
+const fam=D.mins.length?D.mins:D.kms;const items=[[t("t1")(lab(a)),fmt(D.under[a]),t("t1s")(D.underShare[a])],[t("t2")(lab(c)),fmt(D.under[c]),pct(D.underShare[c])],[t("t3"),fmt(D.noHosp),t("t3s")],[t("t4"),fmt(pr),t("t4s")(listLab(fam))]];
 document.getElementById("tiles").innerHTML=items.map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]}</div></div>`).join("")}
 function checks(){const h=t("chk");let s=`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>`;let ok=true;D.checks.forEach(c=>{ok=ok&&c.ok;s+=`<tr><td>${c.name}</td><td>${fmt(c.got)}</td><td>${fmt(c.official)}</td><td>${(c.diff*100).toLocaleString(loc(),{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:"always"})} %</td><td>${c.ok?t("yes"):t("no")}</td></tr>`});s+="</table>";s+=`<div class="verdict">${ok?t("verdictOk"):t("verdictNo")}</div>`;document.getElementById("checks").innerHTML=s}
 const BINS=[[0,15],[15,30],[30,45],[45,60],[60,90],[90,1e9]];const KBINS=[[0,5],[5,10],[10,20],[20,30],[30,45],[45,1e9]];
@@ -545,23 +618,53 @@ const rects=[];items.forEach((q,i)=>{const y=i*26+4;const nm=el("text",{x:lw-8,y
 const lay=el("rect",{x:0,y:0,width:W,height:items.length*26+4,fill:"transparent"},svg);const pt=document.getElementById("phiTip");let c=-1;onMove(lay,ev=>{const rr=svg.getBoundingClientRect();const yy=(ev.clientY-rr.top)*(H/rr.height);const k=Math.max(0,Math.min(items.length-1,Math.floor((yy-1)/26)));if(k!==c){c=k;rects.forEach((r,j)=>r.setAttribute("fill-opacity",j===k?1:.4))}const q=items[k];tip(pt,"p"+k+x.rank,`<b>${t("F")[q.f]}</b>`+row(L==="el"?"Τιμή εδώ":"Value here",fval(q.f,q.raw))+row(q.v>=0?t("raise"):t("lower"),Math.abs(q.v).toLocaleString(loc(),{maximumFractionDigits:1})+" "+t("pts")),ev)},()=>{c=-1;rects.forEach(r=>r.setAttribute("fill-opacity",1));hide(pt)});
 document.getElementById("phiLegend").innerHTML=`<span><i class="sq" style="background:${css("--s1")}"></i>${t("raise")}</span><span><i class="sq" style="background:${css("--s2")}"></i>${t("lower")}</span>`}
 function regFile(n){return "https://github.com/uomoathens/egsupf/raw/main/results/regions/"+encodeURIComponent(n.replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim()+".xlsx")}
-function areaOpts(){const rs=document.getElementById("regSel");rs.innerHTML=`<option value="">${t("allGr")}</option>`+[...D.regions].sort((a,b)=>a.name.localeCompare(b.name,"el")).map(r=>`<option value="${r.name}">${r.name}</option>`).join("");rs.value=SEL.region;const ms=document.getElementById("muniSel");const list=D.dimoi.filter(d=>!SEL.region||d.region===SEL.region).sort((a,b)=>a.name.localeCompare(b.name,"el"));ms.innerHTML=`<option value="">${t("allMun")}</option>`+list.map(d=>`<option value="${d.code}">${d.name}</option>`).join("");ms.value=SEL.muni;ms.disabled=!SEL.region}
-function area(){areaOpts();const mk=D.mins.length?D.mins[1]:D.kms[1];const mm=parseInt(mk);const T2=document.getElementById("areaTiles"),B=document.getElementById("areaBody");document.getElementById("dl").innerHTML=SEL.region?`<a href="${regFile(SEL.region)}">${t("dlx")}</a>`:"";
-if(SEL.muni){const d=D.dimoi[muniIdx.get(SEL.muni)];const gridN=(L==="el"?"Πλέγμα 1 km: ":"1 km grid: ")+fmt(d.pop);T2.innerHTML=[[t("aRes"),fmt(d.elstat??d.pop),d.ru+"<br>"+gridN],[t("aBeyond")(mm),fmt(d.count[mk]),pct(d.share[mk])],[t("aNoH"),fmt(d.noHosp),L==="el"?"κάτοικοι του πλέγματος":"residents on the grid"],[t("mins"),d.min!=null?fmt(d.min):(L==="el"?"Με πλοίο":"By sea"),d.min!=null?(L==="el"?"μέσος χρόνος, όπου υπάρχει νοσοκομείο στη στεριά":"mean time, where there is a hospital on the land"):(L==="el"?"κανένα νοσοκομείο στη στεριά του Δήμου":"no hospital on the municipality's land")]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
-let h=d.priority?`<div class="verdict">${t("prioYes")}</div>`:"";h+=`<h3 class="h3">${t("worstC")}</h3><table class="num"><tr>${t("ctbl").map(x=>`<th>${x}</th>`).join("")}</tr>${d.topComm.map(c=>`<tr><td>${c[0]}</td><td>${fmt(c[1])}</td><td>${fmt(c[2])}</td><td>${pct(c[3],0)}</td></tr>`).join("")}</table>`;
+function areaOpts(){const rs=document.getElementById("regSel");rs.innerHTML=`<option value="">${t("allGr")}</option>`+[...D.regions].sort((a,b)=>a.name.localeCompare(b.name,"el")).map(r=>`<option value="${r.name}">${r.name}</option>`).join("");rs.value=SEL.region;const ms=document.getElementById("muniSel");const list=D.dimoi.filter(d=>!SEL.region||d.region===SEL.region).sort((a,b)=>a.name.localeCompare(b.name,"el"));const opt=d=>`<option value="${d.code}">${d.name}</option>`;if(SEL.region)ms.innerHTML=`<option value="">${t("allMun")}</option>`+list.map(opt).join("");else{const g={};list.forEach(d=>(g[d.region]=g[d.region]||[]).push(d));ms.innerHTML=`<option value="">${t("allMun")}</option>`+Object.keys(g).sort((a,b)=>a.localeCompare(b,"el")).map(r=>`<optgroup label="${r}">${g[r].map(opt).join("")}</optgroup>`).join("")}ms.value=SEL.muni}
+function area(){document.getElementById("secArea").style.display=D.regions.length?"":"none";if(!D.regions.length)return;areaOpts();const mk=D.mins.length?D.mins[1]:D.kms[1];const mm=parseInt(mk);const T2=document.getElementById("areaTiles"),B=document.getElementById("areaBody");document.getElementById("dl").innerHTML=SEL.region?`<a href="${regFile(SEL.region)}">${t("dlx")}</a>`:"";
+if(SEL.muni){const d=D.dimoi[muniIdx.get(SEL.muni)];const gridN=(L==="el"?"Πλέγμα 1 km: ":"1 km grid: ")+fmt(d.pop);T2.innerHTML=[[t("aRes"),fmt(d.elstat??d.pop),d.ru+"<br>"+gridN],[t("aBeyond")(lab(mk)),fmt(d.count[mk]),pct(d.share[mk])],[t("aNoH"),fmt(d.noHosp),L==="el"?"κάτοικοι του πλέγματος":"residents on the grid"],D.road.used?[t("mins"),d.min!=null?fmt(d.min):(L==="el"?"Με πλοίο":"By sea"),d.min!=null?(L==="el"?"μέσος χρόνος, όπου υπάρχει οδική σύνδεση με νοσοκομείο":"mean time, where a road leads to a hospital"):(L==="el"?"κανένας δρόμος δεν οδηγεί σε νοσοκομείο":"no road leads to a hospital")]:[t("vKm"),d.km!=null?fmt(d.km):(L==="el"?"Με πλοίο":"By sea"),L==="el"?"μέση απόσταση σε ευθεία από νοσοκομείο":"mean straight-line distance to a hospital"]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
+let h=d.priority?`<div class="verdict">${t("prioYes")(listLab(D.mins.length?D.mins:D.kms))}</div>`:"";h+=`<h3 class="h3">${t("worstC")}</h3><table class="num"><tr>${t("ctbl")(lab(mk)).map(x=>`<th>${x}</th>`).join("")}</tr>${d.topComm.map(c=>`<tr><td>${c[0]}</td><td>${fmt(c[1])}</td><td>${fmt(c[2])}</td><td>${pct(c[3],0)}</td></tr>`).join("")}</table>`;
 h+=`<h3 class="h3">${t("unitsHelp")}</h3>`;if(D.plan&&d.units.length){h+=`<table><tr><th>${t("ptbl")[0]}</th><th>${t("ptbl")[1]}</th><th>${t("ptbl")[2]}</th><th>${L==="el"?"Κάτοικοι του Δήμου που έρχονται εντός 45 λεπτών":"Residents of this municipality brought within 45 minutes"}</th></tr>${d.units.map(x=>{const u=D.plan.units[x[0]-1];return `<tr><td>${x[0]}</td><td>${u.community}</td><td>${u.muni}</td><td>${fmt(x[1])}</td></tr>`}).join("")}</table>`}else h+=`<p class="note">${t("noUnit")}</p>`;B.innerHTML=h;return}
 const R=SEL.region?D.regions.find(r=>r.name===SEL.region):null;const agg=R?R:{elstat:D.checks[0]?D.checks[0].official:null,count:D.under,share:D.underShare,noHosp:D.noHosp,prio:D.dimoi.filter(d=>d.priority).length,munis:D.dimoi.length};
-T2.innerHTML=[[t("aRes"),fmt(agg.elstat),`${t("aMun")}: ${fmt(agg.munis)}`],[t("aBeyond")(mm),fmt(agg.count[mk]),pct(agg.share[mk])],[t("aNoH"),fmt(agg.noHosp),""],[t("aPrio"),fmt(agg.prio),""]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
-if(!R){B.innerHTML="";return}const ml=D.dimoi.filter(d=>d.region===SEL.region).sort((a,b)=>(b.share[mk]||0)-(a.share[mk]||0));B.innerHTML=`<table id="munTable" class="num"><tr>${t("mtbl").map(x=>`<th>${x}</th>`).join("")}</tr>${ml.map(d=>`<tr data-c="${d.code}" style="cursor:pointer"><td>${d.name}</td><td>${fmt(d.elstat??d.pop)}</td><td>${fmt(d.vul)}</td><td>${fmt(d.count[mk])}</td><td>${pct(d.share[mk],0)}</td><td>${d.priority?t("yes"):""}</td></tr>`).join("")}</table>`;B.querySelectorAll("tr[data-c]").forEach(tr=>tr.addEventListener("click",()=>{SEL.muni=tr.dataset.c;applySel()}))}
-function applySel(){setView();if(SEL.muni&&D.plan){const d=D.dimoi[muniIdx.get(SEL.muni)];const k=document.getElementById("kSel");const need=Math.max(0,...d.units.map(x=>x[0]));if(need>+k.value)k.value=need}area();drawMap();bars();planUI()}
+T2.innerHTML=[[t("aRes"),fmt(agg.elstat),`${t("aMun")}: ${fmt(agg.munis)}`],[t("aBeyond")(lab(mk)),fmt(agg.count[mk]),pct(agg.share[mk])],[t("aNoH"),fmt(agg.noHosp),""],[t("aPrio"),fmt(agg.prio),""]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
+if(!R){B.innerHTML="";return}const ml=D.dimoi.filter(d=>d.region===SEL.region).sort((a,b)=>(b.share[mk]||0)-(a.share[mk]||0));B.innerHTML=`<table id="munTable" class="num"><tr>${t("mtbl")(lab(mk)).map(x=>`<th>${x}</th>`).join("")}</tr>${ml.map(d=>`<tr data-c="${d.code}" style="cursor:pointer"><td>${d.name}</td><td>${fmt(d.elstat??d.pop)}</td><td>${fmt(d.vul)}</td><td>${fmt(d.count[mk])}</td><td>${pct(d.share[mk],0)}</td><td>${d.priority?t("yes"):""}</td></tr>`).join("")}</table>`;B.querySelectorAll("tr[data-c]").forEach(tr=>tr.addEventListener("click",()=>{SEL.muni=tr.dataset.c;applySel()}))}
+function applySel(){setView();if(WI)wiUI();if(SEL.muni&&D.plan){const d=D.dimoi[muniIdx.get(SEL.muni)];const k=document.getElementById("kSel");const need=Math.max(0,...d.units.map(x=>x[0]));if(need>+k.value)k.value=need}area();drawMap();bars();planUI()}
+let WI=null,WIP=[],WIT=45;const WIH={};
+const WIB=[[1,500],[500,1000],[1000,2500],[2500,5000],[5000,10000],[10000,1e12]];
+async function wiLoad(){const sec=document.getElementById("secWhat");if(!D.whatif||!D.road.used){sec.style.display="none";return}try{const r=await fetch(D.whatif.file);if(!r.ok)throw new Error(String(r.status));let b=await r.arrayBuffer();const z=new Uint8Array(b,0,2);if(z[0]===31&&z[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();const h=new Uint32Array(b,0,4);const nC=h[0],nP=h[1],nX=h[2];let o=16;const cand=new Uint32Array(b,o,nC);o+=4*nC;const off=new Uint32Array(b,o,nC+1);o+=4*(nC+1);const cell=new Uint16Array(b,o,nP);o+=2*nP;const mn=new Uint8Array(b,o,nP);o+=nP;const bey=new Uint8Array(b,o,nX);WI={cand,off,cell,mn,bey,thr:D.whatif.thr};wiUI()}catch(e){document.getElementById("wiMsg").textContent=t("wiFail")}}
+function wiBit(){const k=WI.thr.indexOf(WIT);return k<0?0:1<<k}
+function wiCover(k,taken,out){const bit=wiBit();let g=0;for(let p=WI.off[k];p<WI.off[k+1];p++){if(WI.mn[p]>WIT)continue;const c=WI.cell[p];if(!(WI.bey[c]&bit))continue;if(taken&&taken.has(c))continue;if(out)out.add(c);g+=D.cells[c][5]}return g}
+function wiHeat(){if(!WIH[WIT]){const a=new Float64Array(WI.cand.length);for(let k=0;k<a.length;k++)a[k]=wiCover(k,null,null);WIH[WIT]=a}return WIH[WIT]}
+function wiTaken(){const s=new Set();WIP.forEach(k=>wiCover(k,s,s));return s}
+function wiBeyondTotal(){const bit=wiBit();let n=0;D.cells.forEach((c,i)=>{if(WI.bey[i]&bit)n+=c[5]});return n}
+function wiNear(fx,fy){let best=-1,bd=1e9;for(let k=0;k<WI.cand.length;k++){const c=D.cells[WI.cand[k]];const d=(c[0]+.5-fx)**2+(c[1]+.5-fy)**2;if(d<bd){bd=d;best=k}}return bd<=16?best:-1}
+function wiUI(){if(!WI)return;const sel=document.getElementById("wiThr");if(!sel.options.length){sel.innerHTML=WI.thr.map(x=>`<option value="${x}">${x} ${L==="el"?"λεπτά":"minutes"}</option>`).join("");sel.value=String(WIT)}
+const x=lab(WIT+"min");const taken=new Set();const gains=WIP.map(k=>{const alone=wiCover(k,null,null);const more=wiCover(k,taken,taken);return [alone,more]});const total=gains.reduce((a,g)=>a+g[1],0);
+const by=new Map();taken.forEach(c=>{const d=D.cells[c][6];by.set(d,(by.get(d)||0)+D.cells[c][5])});
+let t2=[t("wiT2"),fmt(by.size),""];if(SEL.muni){const di=muniIdx.get(SEL.muni);t2=[t("wiT2m"),fmt(by.get(di)||0),D.dimoi[di].name]}else if(SEL.region){let n=0;by.forEach((v,d)=>{if(D.dimoi[d]&&D.dimoi[d].region===SEL.region)n+=v});t2=[t("wiT2r"),fmt(n),SEL.region]}
+document.getElementById("wiTiles").innerHTML=[[t("wiT1")(x),fmt(total),t("wiT1s")(wiBeyondTotal())],t2,[t("wiT3"),`${WIP.length} / 5`,""]].map(i=>`<div class="tile"><div class="label">${i[0]}</div><div class="value">${i[1]}</div><div class="sub">${i[2]||""}</div></div>`).join("");
+let h="";if(WIP.length){const hd=t("wiTbl")(x);h+=`<table class="num" id="wiTable"><tr>${hd.map(z=>`<th>${z}</th>`).join("")}</tr>${WIP.map((k,i)=>{const c=D.cells[WI.cand[k]];const dm=D.dimoi[c[6]];return `<tr><td>${i+1}</td><td>${D.communities[c[7]]}</td><td>${dm?dm.name:""}</td><td>${fmt(gains[i][0])}</td><td>${fmt(gains[i][1])}</td><td><button type="button" data-i="${i}" aria-label="remove">×</button></td></tr>`}).join("")}</table>`;
+const top=[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);h+=`<h3 class="h3">${t("wiMun")(x)}</h3><table class="num"><tr>${t("wiMunTbl")(x).map(z=>`<th>${z}</th>`).join("")}</tr>${top.map(([d,v])=>`<tr><td>${D.dimoi[d]?D.dimoi[d].name:""}</td><td>${D.dimoi[d]?D.dimoi[d].region:""}</td><td>${fmt(v)}</td></tr>`).join("")}</table>`}
+const L2=document.getElementById("wiList");L2.innerHTML=h;L2.querySelectorAll("button[data-i]").forEach(b=>b.addEventListener("click",()=>{WIP.splice(+b.dataset.i,1);wiUI()}));
+document.getElementById("wiMsg").textContent=WIP.length?"":t("wiStart");wiDraw(taken)}
+function wiDraw(taken){const VIEW=VIEWR;const cv=document.getElementById("wcv");const w=document.getElementById("wmap").clientWidth;const s=w/VIEW.w;const h=Math.ceil(VIEW.h*s);const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;cv.style.height=h+"px";const g=cv.getContext("2d");g.scale(r,r);g.fillStyle=css("--surface-1");g.fillRect(0,0,w,h);const none=css("--none"),blue=css("--s1"),orange=css("--s2");const sz=Math.max(s,1.2);const bit=wiBit();
+const dim=SEL.region;const m0=SEL.muni;SEL.muni="";const sel=D.cells.map(inSel);SEL.muni=m0;
+D.cells.forEach((c,i)=>{g.globalAlpha=dim&&!sel[i]?.25:1;g.fillStyle=taken.has(i)?blue:((WI.bey[i]&bit)&&c[5]>0?orange:none);g.fillRect((c[0]-VIEW.x0)*s,(c[1]-VIEW.y0)*s,sz,sz)});g.globalAlpha=1;
+const heat=document.getElementById("wiHeat").checked;let leg=`<span><i class="sq" style="background:${blue}"></i>${t("wiLegNew")}</span><span><i class="sq" style="background:${orange}"></i>${t("wiLegFar")}</span><span><i class="sq" style="background:${none}"></i>${t("wiLegOk")}</span>`;
+if(heat){const a=wiHeat();g.globalAlpha=.8;for(let k=0;k<a.length;k++){if(a[k]<1)continue;let b=0;while(b<WIB.length-1&&a[k]>=WIB[b][1])b++;const c=D.cells[WI.cand[k]];g.fillStyle=css("--q"+(b+1));g.fillRect((c[0]-2-VIEW.x0)*s,(c[1]-2-VIEW.y0)*s,Math.max(5*s,2),Math.max(5*s,2))}g.globalAlpha=1;leg+=`<span>${t("wiLegHeat")}:</span>`+WIB.map((x,i)=>`<span><i class="sq" style="background:${css("--q"+(i+1))}"></i>${i===WIB.length-1?fmt(x[0])+"+":fmt(x[0])+" - "+fmt(x[1]-1)}</span>`).join("")}
+g.lineWidth=2;g.strokeStyle=css("--text-primary");g.font="600 11px system-ui,sans-serif";WIP.forEach((k,i)=>{const c=D.cells[WI.cand[k]];const cx=(c[0]+.5-VIEW.x0)*s,cy=(c[1]+.5-VIEW.y0)*s;g.fillStyle=css("--surface-1");g.beginPath();g.arc(cx,cy,8,0,Math.PI*2);g.fill();g.stroke();g.fillStyle=css("--text-primary");g.textAlign="center";g.fillText(String(i+1),cx,cy+4)});g.textAlign="start";cv._s=s;
+document.getElementById("wiLegend").innerHTML=leg}
+function wiPos(ev){const VIEW=VIEWR;const cv=document.getElementById("wcv");const r=cv.getBoundingClientRect();const s=cv._s;return [VIEW.x0+(ev.clientX-r.left)/s,VIEW.y0+(ev.clientY-r.top)/s,s]}
+function wiHit(fx,fy,s){for(let i=0;i<WIP.length;i++){const c=D.cells[WI.cand[WIP[i]]];if(Math.hypot(c[0]+.5-fx,c[1]+.5-fy)*s<11)return i}return -1}
+function wiHover(ev){if(!WI)return;const [fx,fy,s]=wiPos(ev);const box=document.getElementById("wmapTip");const hit=wiHit(fx,fy,s);if(hit>=0){const c=D.cells[WI.cand[WIP[hit]]];tip(box,"p"+hit,`<b>${t("unitC")} ${hit+1}: ${D.communities[c[7]]}</b>`+row(t("muni"),D.dimoi[c[6]]?D.dimoi[c[6]].name:"")+`<div class="row"><span>${t("wiRemove")}</span><span></span></div>`,ev);return}
+const k=wiNear(fx,fy);if(k<0){tip(box,"none",t("wiNone"),ev);return}const c=D.cells[WI.cand[k]];const x=lab(WIT+"min");const alone=wiHeat()[k];const more=WIP.length?wiCover(k,wiTaken(),null):alone;tip(box,"k"+k+"_"+WIP.join(","),`<b>${t("wiHere")}: ${D.communities[c[7]]}</b>`+row(t("muni"),D.dimoi[c[6]]?D.dimoi[c[6]].name:"")+row(t("wiAlone")+` (${L==="el"?"έως":"up to"} ${x})`,fmt(alone))+(WIP.length?row(t("wiMore"),fmt(more)):"")+`<div class="row"><span>${WIP.length>=5?t("wiMax"):t("wiClick")}</span><span></span></div>`,ev)}
+function wiClick(ev){if(!WI)return;const [fx,fy,s]=wiPos(ev);const hit=wiHit(fx,fy,s);hide(document.getElementById("wmapTip"));if(hit>=0){WIP.splice(hit,1);wiUI();return}const k=wiNear(fx,fy);if(k<0||WIP.length>=5||WIP.includes(k))return;if(!WIP.length)document.getElementById("wiHeat").checked=false;WIP.push(k);wiUI()}
 function sources(){document.getElementById("sources").innerHTML=D.sources.map(s=>`<li>${s.name}. <a href="${s.url}">${s.url.replace(/^https?:\/\//,"").slice(0,80)}</a>${s.at?` (${s.at.slice(0,10)})`:""}</li>`).join("")}
-function all(){texts();tiles();area();checks();views();drawMap();thrOpts();bars();planUI();model();sct();hazOpts();haz();sources()}
+function all(){texts();tiles();area();if(WI){document.getElementById("wiThr").innerHTML="";wiUI()}checks();views();drawMap();thrOpts();bars();planUI();model();sct();hazOpts();haz();sources()}
 document.getElementById("lang").value=L;document.getElementById("lang").addEventListener("change",e=>{L=e.target.value;try{localStorage.setItem("egsupf-lang",L)}catch(x){}all()});
 const th=document.getElementById("theme");th.addEventListener("change",()=>{if(th.value)document.documentElement.setAttribute("data-theme",th.value);else document.documentElement.removeAttribute("data-theme");all()});
-document.getElementById("view").addEventListener("change",drawMap);document.getElementById("thr").addEventListener("change",bars);document.getElementById("haz").addEventListener("change",haz);document.getElementById("siteSel").addEventListener("change",siteDetail);document.getElementById("kSel").addEventListener("input",planUI);document.getElementById("regSel").addEventListener("change",e=>{SEL.region=e.target.value;SEL.muni="";applySel()});document.getElementById("muniSel").addEventListener("change",e=>{SEL.muni=e.target.value;applySel()});onMove(document.getElementById("pcv"),planHover,()=>hide(document.getElementById("pmapTip")));
+document.getElementById("view").addEventListener("change",drawMap);document.getElementById("thr").addEventListener("change",bars);document.getElementById("haz").addEventListener("change",haz);document.getElementById("siteSel").addEventListener("change",siteDetail);document.getElementById("kSel").addEventListener("input",planUI);document.getElementById("wiThr").addEventListener("change",e=>{WIT=+e.target.value;wiUI()});document.getElementById("wiHeat").addEventListener("change",()=>wiUI());document.getElementById("wiClear").addEventListener("click",()=>{WIP=[];wiUI()});onMove(document.getElementById("wcv"),wiHover,()=>hide(document.getElementById("wmapTip")));document.getElementById("wcv").addEventListener("click",wiClick);document.getElementById("regSel").addEventListener("change",e=>{SEL.region=e.target.value;SEL.muni="";applySel()});document.getElementById("muniSel").addEventListener("change",e=>{SEL.muni=e.target.value;if(SEL.muni)SEL.region=D.dimoi[muniIdx.get(SEL.muni)].region;applySel()});onMove(document.getElementById("pcv"),planHover,()=>hide(document.getElementById("pmapTip")));
 onMove(document.getElementById("cv"),mapHover,mapLeave);
-let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{drawMap();bars();planUI();model();sct();haz()},150)});
-all();
+let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{drawMap();bars();planUI();if(WI)wiUI();model();sct();haz()},150)});
+all();wiLoad();
 </script>
 </body>
 </html>

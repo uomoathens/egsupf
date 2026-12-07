@@ -31,12 +31,22 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[geo]"
       - name: Road network of Greece and routing service
-        continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/osrm"
           cd "$RUNNER_TEMP/osrm"
           url="https://download.geofabrik.de/europe/greece-latest.osm.pbf"
-          final=$(curl -fsSL -o greece.osm.pbf -w '%{url_effective}' "$url")
+          final=""
+          for attempt in 1 2 3; do
+            if final=$(curl -fsSL --retry 3 --retry-delay 20 -o greece.osm.pbf -w '%{url_effective}' "$url"); then break; fi
+            final=""
+            sleep $((attempt * 30))
+          done
+          if [ -z "$final" ]; then echo "the road network could not be downloaded"; exit 1; fi
+          for attempt in 1 2 3; do
+            if docker pull ghcr.io/project-osrm/osrm-backend; then break; fi
+            if [ "$attempt" = 3 ]; then echo "the routing software could not be downloaded"; exit 1; fi
+            sleep $((attempt * 30))
+          done
           python3 -c "import hashlib,json,os,sys,datetime;p='greece.osm.pbf';h=hashlib.sha256(open(p,'rb').read()).hexdigest();json.dump({'url':sys.argv[1],'file':os.path.basename(sys.argv[2]),'sha256':h,'bytes':os.path.getsize(p),'retrieved_at':datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()},open('meta.json','w'))" "$url" "$final"
           cat meta.json
           docker run --rm -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/greece.osm.pbf
@@ -57,6 +67,7 @@ jobs:
           exit 1
       - name: Build the table of Greece
         id: step
+        if: env.EGSUPF_OSRM != ''
         run: |
           mkdir -p results/data
           set +e
@@ -67,7 +78,7 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: Plan new health units
         id: plan
-        if: steps.step.outputs.code == '0' && env.EGSUPF_OSRM != ''
+        if: steps.step.outputs.code == '0'
         run: |
           mkdir -p results/plan
           set +e
@@ -76,8 +87,8 @@ jobs:
           set -e
           cat results/plan/last-run.log
           echo "code=$code" >> "$GITHUB_OUTPUT"
-      - name: Commit results and the run log
-        if: always()
+      - name: Commit results only when the road network, the data and the plan all succeeded
+        if: steps.step.outputs.code == '0' && steps.plan.outputs.code == '0'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -105,6 +116,8 @@ jobs:
           done
           echo "Could not push the results after 5 attempts"
           exit 1
-      - name: Fail if the data step or the plan failed
-        if: steps.step.outputs.code != '0' || (steps.plan.outcome == 'success' && steps.plan.outputs.code != '0')
-        run: exit 1
+      - name: Fail and keep the published results if any step failed
+        if: always() && (steps.step.outputs.code != '0' || steps.plan.outputs.code != '0')
+        run: |
+          echo "Nothing was committed; the results already published stay as they were."
+          exit 1

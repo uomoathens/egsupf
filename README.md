@@ -17,7 +17,7 @@ The data step builds one table of every inhabited square kilometre of Greece and
 For each 1 km cell it records:
 
 - how many people live there, how many are aged 65 or over and how many are under 15, from the 2021 census;
-- how many minutes it takes by car to reach the nearest public general hospital, over the road network of Greece, ferries included where the map gives their duration;
+- how many minutes it takes by car to reach the nearest public general hospital, over the roads and bridges of Greece but never by ferry, because the map does not hold ferry timetables; where no road leads to a hospital, as on most islands, the cell counts as beyond every travel time;
 - how far that hospital is in a straight line on the same piece of land, so that an island without a hospital counts as having none, whatever the distance across the sea;
 - how much of its regional unit has burnt since 2016, from [THRIVE Phase 3](https://github.com/uomoathens/thrive/tree/main/results/phase-c);
 - how much of it was under water in Storm Daniel, from [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), for the cells of Thessaly.
@@ -70,11 +70,19 @@ Each Region also has its own workbook in Greek in [`results/regions`](https://gi
 | --- | --- |
 | [ELSTAT, permanent population 2021 by municipality and settlement](https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx) | official names of Regions, regional units and municipalities, and their resident population |
 
+The server of ELSTAT refuses downloads from the machines of GitHub. The workflow therefore tries the official address first and, if it is refused, uses the identical official file kept in [`data/reference`](https://github.com/uomoathens/egsupf/tree/main/data/reference), after checking its SHA-256 fingerprint. Which of the two was used is recorded in `results/data/sources.json`.
+
+## What if a new unit opened here?
+
+Version 0.6.0 turns the page into a tool for a decision. A Mayor or a Regional Governor clicks anywhere on the map and sees at once how many older people and children a new health unit there would bring within 30, 45 or 60 minutes, and in which municipalities they live. Up to five places can be tested together, and the table shows what each adds on its own and what it adds to the others, so that two plots of land or two kinds of solution can be compared before anything is decided. A shaded map shows where a single unit would help the most.
+
+The numbers come from the same road times as the plan below: for one inhabited square in every block of about 5 by 5 km that has people beyond reach within 75 km, the routing service computes the time by road, never by ferry, to every such square, and the page keeps every time up to 60 minutes. A click is matched to the nearest of these places. The times travel to the page in one compressed file, `docs/whatif.bin.gz`, and are summed in the browser, so the answer is the same as the one the plan would give.
+
 ## The plan: where new health units would help most
 
 Counting people beyond reach is only the start. Version 0.4.0 answers the question a health authority actually faces: if it could open a number of new units able to give first care (a health centre with emergency cover, an extended rural surgery or a mobile unit), where should they go so that as many older people and children as possible are brought within 45 minutes?
 
-Inside the data step, with the same road network, the workflow tests about 1,500 candidate places spread over the whole country. For each one the routing service computes the time by road to every square beyond reach within 75 km on the same land. Units are then added one at a time, each where it brings the most people not yet covered, a method guaranteed to reach at least 63 % of the best possible total. The results are in `results/plan`, and the interactive page lets the reader choose how many units to open and see, on the map and in a table, who would be brought within reach and who would still be left out, island by island.
+Inside the data step, with the same road network, the workflow tests every candidate place of the tool above, one in every block of about 5 by 5 km, some 4,500 in all. For each one the routing service computes the time by road to every square beyond reach within 75 km, never by ferry. Units are then added one at a time, each where it brings the most people not yet covered, a method guaranteed to reach at least 63 % of the best possible total. The results are in `results/plan`, and the interactive page lets the reader choose how many units to open and see, on the map and in a table, who would be brought within reach and who would still be left out, island by island.
 
 ## What the network of the book adds
 
@@ -86,7 +94,7 @@ The network learns a share; the number of people the share applies to is counted
 
 ## Limits
 
-Road times assume a car and free-flowing traffic, follow the roads as mapped in OpenStreetMap, and leave out the wait for a ferry. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres. Municipalities are named in the workbook by their largest community, not by their official name. Small counts on the grid may be adjusted by the statistical office to protect confidentiality, so single cells are approximate even where the totals match.
+Road times assume a car and free-flowing traffic, follow the roads and bridges as mapped in OpenStreetMap, and never use a ferry, so the people of islands without a hospital always count as beyond reach. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres. Small counts on the grid may be adjusted by the statistical office to protect confidentiality, so single cells are approximate even where the totals match.
 
 ## Licence
 

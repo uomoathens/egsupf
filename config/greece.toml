@@ -28,6 +28,8 @@ country = ["CNTR_CODE"]
 [admin]
 name = "ELSTAT, 2021 Population and Housing Census, resident population by settlement (official names and codes of regions, regional units and municipalities)"
 url = "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx"
+copy = "data/reference/MON_PLI_DHM_OIKISN_2021.xlsx"
+sha256 = "7bca25fef57294a7b9a75531658d530187622e03e084460082de3d6be79d5534"
 
 [regions]
 name = "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)"
@@ -49,14 +51,16 @@ minutes = 45
 units = 20
 min_population = 20
 radius_km = 75
-proxy_km = 30
-candidates = 1500
+proxy_km = 75
+candidates = 0
 block_km = 5
+thresholds = [30, 45, 60]
 
 [roads]
 name = "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM"
 url = "https://download.geofabrik.de/europe/greece-latest.osm.pbf"
 thresholds_min = [30, 45, 60]
+exclude = "ferry"
 batch = 100
 
 [thrive]

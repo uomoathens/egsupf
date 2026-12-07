@@ -28,7 +28,7 @@ def municipality_sheet(d: pd.DataFrame, mins: list, kms: list, family: str) -> p
         out[f"Ποσοστό πέρα από {s[:-2]} km σε ευθεία"] = d[f"share_underserved_{s}"].round(4)
     if "mean_minutes_to_hospital" in d:
         out["Μέσος χρόνος ως το νοσοκομείο (λεπτά)"] = d["mean_minutes_to_hospital"].round(1)
-    out["Κάτοικοι χωρίς νοσοκομείο στη στεριά τους"] = d["population_no_hospital_on_landmass"].round(0)
+    out["Κάτοικοι που χρειάζονται πλοίο για νοσοκομείο"] = d["population_no_hospital_on_landmass"].round(0)
     out["Καμένο ποσοστό Περιφερειακής Ενότητας 2016 έως σήμερα (%)"] = d["burnt_share_pct"].round(2)
     out["Κάτοικοι σε κελιά που πλημμύρισαν στον Daniel"] = d["flood_exposed_population"].round(0)
     out["Δήμος προτεραιότητας (σε κάθε όριο)"] = np.where(d[f"robust_priority_{family}"].fillna(False).astype(bool), "ναι", "όχι")
@@ -48,8 +48,10 @@ def run(results_root: Path, out_dir: Path) -> list[Path]:
     family = "minutes" if mins else "km"
     lead = (mins or kms)[len(mins or kms) // 2]
     xl = data / "egsupf-data.xlsx"
-    if "Regions" not in pd.ExcelFile(xl).sheet_names:
-        print("regions: the data step has not yet produced the official hierarchy; nothing written")
+    for old in out_dir.glob("*.xlsx"):
+        old.unlink()
+    if "Regions" not in pd.ExcelFile(xl).sheet_names or not summary.get("admin", {}).get("used"):
+        print("regions: the official names of ELSTAT were not available in the data step; nothing written")
         return []
     dimoi = pd.read_excel(xl, sheet_name="Municipalities", dtype={"dimos_code": str})
     comm = pd.read_excel(xl, sheet_name="Communities", dtype={"lau_id": str, "dimos_code": str})
@@ -80,7 +82,7 @@ def run(results_root: Path, out_dir: Path) -> list[Path]:
             "Στοιχείο": [
                 "Περιφέρεια", "Δήμοι", "Κάτοικοι (ΕΛΣΤΑΤ 2021)", "Κάτοικοι (πλέγμα 1 km)", "65 και άνω ή κάτω των 15",
                 *[f"Από αυτούς πέρα από {s[:-3]} λεπτά από δημόσιο γενικό νοσοκομείο" for s in mins],
-                "Κάτοικοι χωρίς νοσοκομείο στη στεριά τους", "Δήμοι προτεραιότητας (σε κάθε όριο)",
+                "Κάτοικοι που χρειάζονται πλοίο για νοσοκομείο", "Δήμοι προτεραιότητας (σε κάθε όριο)",
             ],
             "Τιμή": [
                 name, int(r["municipalities"]), r["elstat_population"], round(r["grid_population"]), round(r["vulnerable"]),

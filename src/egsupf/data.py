@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -59,6 +60,32 @@ class Sources:
         })
         print(f"downloaded {key}: {path.stat().st_size:,} bytes from {url}", flush=True)
         return path
+
+    def get_or_copy(self, key: str, name: str, url: str, suffix: str, copy: Path | None, sha256: str | None) -> Path:
+        try:
+            return self.get(key, name, url, suffix)
+        except Exception as exc:
+            if copy is None or not copy.exists():
+                raise
+            data = copy.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            if sha256 and digest != sha256:
+                raise ValueError(f"the copy of {name} in the repository does not match its recorded SHA-256") from exc
+            path = self.work / f"{key}{suffix}"
+            path.write_bytes(data)
+            self.items.append({
+                "key": key,
+                "name": name,
+                "url": url,
+                "sha256": digest,
+                "bytes": len(data),
+                "retrieved_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+                "seconds": 0.0,
+                "copy_in_repository": copy.as_posix(),
+                "note": f"the official server refused the download ({exc}); the identical official file kept in the repository was used",
+            })
+            print(f"{key}: download refused, using the official copy in the repository {copy}", flush=True)
+            return path
 
 
 
@@ -251,19 +278,20 @@ def _keys(x, y):
 def aggregate(cells: pd.DataFrame, key: str, families: dict, top_share: float) -> pd.DataFrame:
     g = cells.groupby(key)
     hosp_ok = np.isfinite(cells["dist_hospital_km"])
+    reach_ok = np.isfinite(cells["drive_min_hospital"]) if "drive_min_hospital" in cells else hosp_ok
     t = pd.DataFrame({
         "grid_population": g["population"].sum(),
         "over65": g["over65"].sum(),
         "under15": g["under15"].sum(),
         "vulnerable": g["vulnerable"].sum(),
         "cells": g.size(),
-        "population_no_hospital_on_landmass": cells[~hosp_ok].groupby(key)["population"].sum(),
+        "population_no_hospital_on_landmass": cells[~reach_ok].groupby(key)["population"].sum(),
         "mean_km_to_hospital": (cells.loc[hosp_ok, "population"] * cells.loc[hosp_ok, "dist_hospital_km"]).groupby(cells.loc[hosp_ok, key]).sum() / cells[hosp_ok].groupby(key)["population"].sum(),
         "burnt_share_pct": (cells["population"] * cells["burnt_share_pct"]).groupby(cells[key]).sum() / g["population"].sum(),
         "flood_exposed_population": (cells["population"] * cells["flood_share"].fillna(0)).groupby(cells[key]).sum(),
     }).fillna({"population_no_hospital_on_landmass": 0.0, "flood_exposed_population": 0.0})
     if "drive_min_hospital" in cells:
-        ok = np.isfinite(cells["drive_min_hospital"]) & hosp_ok
+        ok = reach_ok
         t["mean_minutes_to_hospital"] = (cells.loc[ok, "population"] * cells.loc[ok, "drive_min_hospital"]).groupby(cells.loc[ok, key]).sum() / cells[ok].groupby(key)["population"].sum()
         t["population_without_road_route"] = cells[~np.isfinite(cells["drive_min_hospital"])].groupby(key)["population"].sum()
         t["population_without_road_route"] = t["population_without_road_route"].fillna(0.0)
@@ -412,7 +440,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         "## Older people and children beyond reach of a public general hospital",
         "",
-        f"By road, time is the fastest car route on the OpenStreetMap network, ferries included where the map gives their duration. In a straight line, distance runs from the centre of each 1 km cell to the nearest hospital on the same piece of land, so an island without a hospital counts as having none. Pieces of land less than {summary.get('join_land_m', 0):.0f} m apart, such as Kassandra across the Potidea canal or Lefkada across its channel, count as one piece, since bridges join them.",
+        f"By road, time is the fastest car route on the OpenStreetMap network, over roads and bridges but never by ferry. In a straight line, distance runs from the centre of each 1 km cell to the nearest hospital on the same piece of land, so an island without a hospital counts as having none. Pieces of land less than {summary.get('join_land_m', 0):.0f} m apart, such as Kassandra across the Potidea canal or Lefkada across its channel, count as one piece, since bridges join them.",
         "",
         "| Measure | Residents aged 65+ or under 15 beyond it | Share of all aged 65+ or under 15 |",
         "| --- | --- | --- |",
@@ -422,7 +450,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
             lines.append(f"| beyond {_label(s)} | {_fmt(summary['underserved'][s])} | {summary['underserved_share'][s] * 100:.1f} % |")
     lines += [
         "",
-        f"Residents with no public general hospital on their own piece of land: {_fmt(summary['no_hospital_on_landmass'])}.",
+        f"Residents who cannot reach a public general hospital without a sea crossing: {_fmt(summary['no_hospital_on_landmass'])}.",
         "",
         "## By region",
         "",
@@ -449,7 +477,7 @@ def report(summary: dict, dimoi: pd.DataFrame, communities: pd.DataFrame, check:
         "",
         "## Limits",
         "",
-        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap; they leave out waiting for a ferry, and a cell whose centre is far from any road is placed on the nearest road. Where there is no hospital on the island or peninsula, the route needs a ferry whose duration the map often does not hold, so those cells count as beyond every threshold and are left out of the mean travel times. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipalities and regions carry their official names and codes from the ELSTAT table of the 2021 census by settlement; the grid sums for a municipality can differ from the ELSTAT count where a 1 km square straddles a boundary, above all in dense cities. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
+        "Road times assume a car, free-flowing traffic and the road map as mapped in OpenStreetMap, and a cell whose centre is far from any road is placed on the nearest road. Routes never use a ferry, whose duration the map often does not hold; bridges count as road. Where no road leads to a hospital, as on most islands, the cells count as beyond every threshold and are left out of the mean travel times. Straight-line distances, used when no routing service is available, treat each island or peninsula as its own piece of land instead. Straight-line distances understate the road, above all in the mountains. The hospital file lists hospitals only, not health centres, so it says nothing about primary care. Municipalities and regions carry their official names and codes from the ELSTAT table of the 2021 census by settlement; the grid sums for a municipality can differ from the ELSTAT count where a 1 km square straddles a boundary, above all in dense cities. Statistical offices may adjust small counts on the grid to protect confidentiality, so single cells are approximate even where the totals match the census. The ranking says where the gap is largest; it does not say what to build. That is the next step, where the network of the book learns the need and explains every recommendation.",
         "",
         "## Sources",
         "",
@@ -547,7 +575,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             ok, err = available(osrm, hosp_ll[0] if len(hosp_ll) else (23.7275, 37.9838), http)
             if ok:
                 try:
-                    minutes, snap = drive_minutes(cell_ll, hosp_ll, osrm, int(cfg["roads"]["batch"]), http)
+                    minutes, snap = drive_minutes(cell_ll, hosp_ll, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"))
                     cells["drive_min_hospital"] = minutes
                     cells["road_snap_m"] = snap
                     mins = [int(m) for m in cfg["roads"]["thresholds_min"]]
@@ -569,6 +597,8 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         else:
             road["error"] = "no routing service in this run"
             preflight.append({"check": "road network and routing", "ok": False, "error": road["error"]})
+        if osrm and not road["used"]:
+            raise RuntimeError(f"the routing service was given but failed: {road.get('error')}; no results are written without road times")
 
         wildfire_years = []
         try:
@@ -602,7 +632,9 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         admin = None
         admin_info = {"used": False}
         try:
-            admin = admin_table(src.get("admin", cfg["admin"]["name"], cfg["admin"]["url"], ".xlsx"))
+            ad = cfg["admin"]
+            copy = (config_path.resolve().parent.parent / ad["copy"]) if ad.get("copy") else None
+            admin = admin_table(src.get_or_copy("admin", ad["name"], ad["url"], ".xlsx", copy, ad.get("sha256")))
             codes = set(cells["dimos_code"])
             matched = codes & set(admin["dimos_code"])
             admin_info = {"used": True, "municipalities_in_file": int(len(admin)), "codes_in_grid": int(len(codes)), "codes_matched": int(len(matched)), "codes_unmatched": sorted(codes - matched)}
@@ -673,7 +705,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             "vulnerable_total": vul_total,
             "underserved": {s: float(cells[f"underserved_{s}"].sum()) for s in all_s},
             "underserved_share": {s: float(cells[f"underserved_{s}"].sum() / vul_total) if vul_total else 0.0 for s in all_s},
-            "no_hospital_on_landmass": float(cells.loc[~np.isfinite(cells["dist_hospital_km"]), "population"].sum()),
+            "no_hospital_on_landmass": float(cells.loc[~(np.isfinite(cells["drive_min_hospital"]) if "drive_min_hospital" in cells else np.isfinite(cells["dist_hospital_km"])), "population"].sum()),
             "robust_priority_dimoi": int(dimoi[f"robust_priority_{family}"].sum()),
             "robust_priority_communities": int(communities[f"robust_priority_{family}"].sum()),
             "checks_passed": all(c["within_tolerance"] for c in check),

@@ -22,7 +22,7 @@ def available(service: str, probe, get=http_json) -> tuple[bool, str | None]:
         return False, str(exc)
 
 
-def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json) -> tuple[np.ndarray, np.ndarray]:
+def drive_minutes(origins, destinations, service: str, batch: int = 100, get=http_json, exclude: str | None = None) -> tuple[np.ndarray, np.ndarray]:
     origins = np.asarray(origins, dtype=float).reshape(-1, 2)
     destinations = np.asarray(destinations, dtype=float).reshape(-1, 2)
     minutes = np.full(len(origins), np.inf)
@@ -40,6 +40,7 @@ def drive_minutes(origins, destinations, service: str, batch: int = 100, get=htt
             f"?sources={';'.join(str(i) for i in range(k))}"
             f"&destinations={';'.join(str(i) for i in range(k, k + m))}"
             "&annotations=duration"
+            + (f"&exclude={exclude}" if exclude else "")
         )
         r = get(url)
         if r.get("code") != "Ok":

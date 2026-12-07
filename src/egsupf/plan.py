@@ -13,12 +13,11 @@ from egsupf.roads import http_json
 
 def demand_mask(cells: pd.DataFrame, minutes: float) -> np.ndarray:
     drive = cells["drive_min_hospital"].to_numpy(dtype=float) if "drive_min_hospital" in cells else np.full(len(cells), np.inf)
-    land = np.isfinite(cells["dist_hospital_km"].fillna(np.inf).to_numpy(dtype=float))
-    far = ~np.isfinite(drive) | (drive > minutes) | ~land
+    far = ~np.isfinite(drive) | (drive > minutes)
     return far & (cells["vulnerable"].to_numpy(dtype=float) > 0)
 
 
-def candidates(cells: pd.DataFrame, demand: np.ndarray, weight: np.ndarray, min_population: float, proxy_km: float, count: int, block_km: float = 5.0) -> np.ndarray:
+def candidates(cells: pd.DataFrame, demand: np.ndarray, weight: np.ndarray, min_population: float, proxy_km: float, count: int | None, block_km: float = 5.0) -> np.ndarray:
     xy = cells[["x", "y"]].to_numpy()
     land = cells["landmass_id"].to_numpy()
     proxy = grouped_lattice_sum(xy, np.where(demand, weight, 0.0), land, proxy_km * 1000.0, 1000.0)
@@ -28,11 +27,17 @@ def candidates(cells: pd.DataFrame, demand: np.ndarray, weight: np.ndarray, min_
     block = np.floor(xy[order, 0] / (block_km * 1000.0)).astype(np.int64) * 1000003 + np.floor(xy[order, 1] / (block_km * 1000.0)).astype(np.int64)
     _, first = np.unique(block, return_index=True)
     best = order[np.sort(first)]
-    return best[:count]
+    return best[:count] if count else best
 
 
-def coverage(cand_ll, dem_ll, cand_xy, dem_xy, cand_land, dem_land, minutes: float, radius_km: float, service: str, group: int = 40, chunk: int = 250, get=http_json):
-    covers = [np.zeros(0, dtype=np.int64) for _ in range(len(cand_ll))]
+def coverage(cand_ll, dem_ll, cand_xy, dem_xy, cand_land, dem_land, minutes: float, radius_km: float, service: str, group: int = 40, chunk: int = 250, get=http_json, exclude: str | None = None):
+    times = coverage_times(cand_ll, dem_ll, cand_xy, dem_xy, cand_land, dem_land, minutes, radius_km, service, group, chunk, get, exclude)
+    return [idx for idx, _ in times]
+
+
+def coverage_times(cand_ll, dem_ll, cand_xy, dem_xy, cand_land, dem_land, minutes: float, radius_km: float, service: str, group: int = 40, chunk: int = 250, get=http_json, exclude: str | None = None):
+    empty = (np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.uint8))
+    covers = [empty for _ in range(len(cand_ll))]
     if len(cand_ll) == 0 or len(dem_ll) == 0:
         return covers
     base = service.rstrip("/")
@@ -41,26 +46,34 @@ def coverage(cand_ll, dem_ll, cand_xy, dem_xy, cand_land, dem_land, minutes: flo
     for g in range(0, len(order), group):
         members = order[g:g + group]
         found = {int(c): [] for c in members}
-        for land in np.unique(cand_land[members]):
-            ms = members[cand_land[members] == land]
+        for land in ([None] if exclude else np.unique(cand_land[members])):
+            ms = members if land is None else members[cand_land[members] == land]
             lo = cand_xy[ms].min(axis=0) - radius_km * 1000.0
             hi = cand_xy[ms].max(axis=0) + radius_km * 1000.0
-            near = np.flatnonzero((dem_land == land) & (dem_xy[:, 0] >= lo[0]) & (dem_xy[:, 0] <= hi[0]) & (dem_xy[:, 1] >= lo[1]) & (dem_xy[:, 1] <= hi[1]))
+            same = np.ones(len(dem_xy), dtype=bool) if land is None else dem_land == land
+            near = np.flatnonzero(same & (dem_xy[:, 0] >= lo[0]) & (dem_xy[:, 0] <= hi[0]) & (dem_xy[:, 1] >= lo[1]) & (dem_xy[:, 1] <= hi[1]))
             for s in range(0, len(near), chunk):
                 part = near[s:s + chunk]
                 pts = np.vstack([dem_ll[part], cand_ll[ms]])
                 coords = ";".join(f"{x:.6f},{y:.6f}" for x, y in pts)
                 k, m = len(part), len(ms)
-                url = f"{base}/table/v1/driving/{coords}?sources={';'.join(str(i) for i in range(k))}&destinations={';'.join(str(i) for i in range(k, k + m))}&annotations=duration"
+                url = f"{base}/table/v1/driving/{coords}?sources={';'.join(str(i) for i in range(k))}&destinations={';'.join(str(i) for i in range(k, k + m))}&annotations=duration" + (f"&exclude={exclude}" if exclude else "")
                 r = get(url)
                 if r.get("code") != "Ok":
                     raise RuntimeError(f"routing service answered {r.get('code')}: {r.get('message')}")
                 d = np.array([[np.inf if v is None else float(v) for v in row] for row in r["durations"]], dtype=float)
                 hit = d <= limit
                 for j, c in enumerate(ms):
-                    found[int(c)].append(part[hit[:, j]])
+                    found[int(c)].append((part[hit[:, j]], np.ceil(d[hit[:, j], j] / 60.0)))
         for c, parts in found.items():
-            covers[c] = np.unique(np.concatenate(parts)) if parts else np.zeros(0, dtype=np.int64)
+            if parts:
+                idx = np.concatenate([a for a, _ in parts]).astype(np.int64)
+                mins = np.concatenate([b for _, b in parts])
+                srt = np.argsort(idx, kind="stable")
+                idx, mins = idx[srt], mins[srt]
+                keep = np.ones(len(idx), dtype=bool)
+                keep[1:] = idx[1:] != idx[:-1]
+                covers[c] = (idx[keep], np.clip(mins[keep], 0, 255).astype(np.uint8))
     return covers
 
 
@@ -101,7 +114,7 @@ def report(summary: dict, units: pd.DataFrame) -> str:
         "",
         "## How the places are chosen",
         "",
-        f"Candidate places are inhabited squares with at least {summary['min_population']:.0f} residents; in every block of {summary['block_km']:.0f} by {summary['block_km']:.0f} km the one with the most people beyond reach around it is kept, so that candidates cover the whole country, and the {_fmt(summary['candidates'])} best of these are tested. For each candidate the routing service computes the time by road to every square beyond reach within {summary['radius_km']:.0f} km on the same land, and the candidate covers the squares it can reach within {summary['minutes']:.0f} minutes. Units are then added one at a time, each where it brings the most people not yet covered. This greedy method is guaranteed to reach at least 63 % of the best possible total for the same number of units, and in practice comes close to it.",
+        f"Candidate places are inhabited squares with at least {summary['min_population']:.0f} residents; in every block of {summary['block_km']:.0f} by {summary['block_km']:.0f} km that has people beyond reach within {summary['radius_km']:.0f} km, the square with the most such people around it is kept, so that candidates cover the whole country, and all {_fmt(summary['candidates'])} of them are tested. For each candidate the routing service computes the time by road to every square beyond reach within {summary['radius_km']:.0f} km, never by ferry, and the candidate covers the squares it can reach within {summary['minutes']:.0f} minutes. Units are then added one at a time, each where it brings the most people not yet covered. This greedy method is guaranteed to reach at least 63 % of the best possible total for the same number of units, and in practice comes close to it.",
         "",
         "## The plan",
         "",
@@ -116,7 +129,7 @@ def report(summary: dict, units: pd.DataFrame) -> str:
         "",
         "## Who is left",
         "",
-        f"{_fmt(summary['island_people'])} of the people beyond reach live on islands or peninsulas without a hospital. A unit placed on such land helps only its own residents, so small islands rarely enter the plan; for them the answer is a unit on the island itself, a planned sea or air transfer, or both, and the workbook lists them in the sheet Islands.",
+        f"{_fmt(summary['island_people'])} of the people beyond reach live where no road leads to a hospital, mostly on islands. A unit there helps only the people it can reach by road, so small islands rarely enter the plan; for them the answer is a unit on the island itself, a planned sea or air transfer, or both, and the workbook lists them in the sheet Islands.",
         "",
         "## Limits",
         "",
@@ -141,7 +154,10 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
     min_pop = float(cfg.get("min_population", 20))
     radius_km = float(cfg.get("radius_km", 75))
     proxy_km = float(cfg.get("proxy_km", 30))
-    cand_n = int(cfg.get("candidates", 1500))
+    cand_n = int(cfg.get("candidates", 0))
+    thresholds = sorted(float(t) for t in cfg.get("thresholds", [minutes]))
+    if minutes not in thresholds:
+        thresholds = sorted(set(thresholds) | {minutes})
     cells = gpd.read_file(results / "cells.gpkg", ignore_geometry=True)
     cells["lau_id"] = cells["lau_id"].astype(str)
     cells["dimos_code"] = cells["lau_id"].str[:4]
@@ -151,18 +167,29 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
     dname = dict(zip(dim["dimos_code"], dim["largest_community"].map(clean)))
 
     weight = cells["vulnerable"].to_numpy(dtype=float)
+    wide = demand_mask(cells, thresholds[0])
     demand = demand_mask(cells, minutes)
-    dem_idx = np.flatnonzero(demand)
-    cand_idx = candidates(cells, demand, weight, min_pop, proxy_km, cand_n, float(cfg.get("block_km", 5)))
+    dem_idx = np.flatnonzero(wide)
+    in_plan = demand[dem_idx]
+    cand_idx = candidates(cells, wide, weight, min_pop, proxy_km, cand_n, float(cfg.get("block_km", 5)))
     ll = gpd.GeoSeries(gpd.points_from_xy(cells["x"], cells["y"]), crs=3035).to_crs(4326)
     lonlat = np.column_stack([ll.x, ll.y])
     xy = cells[["x", "y"]].to_numpy()
     land = cells["landmass_id"].to_numpy()
     print(f"plan: {len(dem_idx)} squares beyond reach, {len(cand_idx)} candidate places", flush=True)
-    covers = coverage(lonlat[cand_idx], lonlat[dem_idx], xy[cand_idx], xy[dem_idx], land[cand_idx], land[dem_idx], minutes, radius_km, service, get=get)
-    w_dem = weight[dem_idx]
+    times = coverage_times(lonlat[cand_idx], lonlat[dem_idx], xy[cand_idx], xy[dem_idx], land[cand_idx], land[dem_idx], thresholds[-1], radius_km, service, get=get, exclude=cfg.get("exclude"))
+    covers = [idx[(m <= minutes) & in_plan[idx]] for idx, m in times]
+    w_dem = np.where(in_plan, weight[dem_idx], 0.0)
     plan = greedy(covers, w_dem, units_n)
     total = float(w_dem.sum())
+    counts = np.array([len(idx) for idx, _ in times], dtype=np.int64)
+    np.savez_compressed(
+        out_dir / "whatif.npz",
+        candidates=cand_idx.astype(np.int32),
+        offsets=np.concatenate([[0], np.cumsum(counts)]).astype(np.int64),
+        cells=(dem_idx[np.concatenate([idx for idx, _ in times])] if counts.sum() else np.zeros(0, dtype=np.int64)).astype(np.int32),
+        minutes=(np.concatenate([m for _, m in times]) if counts.sum() else np.zeros(0, dtype=np.uint8)).astype(np.uint8),
+    )
     over65 = cells["over65"].to_numpy(dtype=float)[dem_idx]
     under15 = cells["under15"].to_numpy(dtype=float)[dem_idx]
     rows, cum = [], 0.0
@@ -192,7 +219,7 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
             "municipalities_helped": ", ".join(f"{dname.get(k, k)} ({v:,.0f})" for k, v in benefit.head(3).items()),
         })
     units = pd.DataFrame(rows)
-    island = ~np.isfinite(cells["dist_hospital_km"].fillna(np.inf).to_numpy(dtype=float))[dem_idx]
+    island = ~np.isfinite(cells["drive_min_hospital"].fillna(np.inf).to_numpy(dtype=float))[dem_idx] & in_plan
     isl = pd.DataFrame({"dimos_code": cells["dimos_code"].to_numpy()[dem_idx][island], "people": w_dem[island], "reached": assign[island] > 0})
     islands = isl.groupby("dimos_code").agg(people=("people", "sum"), reached=("reached", "mean")).reset_index().sort_values("people", ascending=False)
     islands["municipality"] = islands["dimos_code"].map(dname)
@@ -204,14 +231,15 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
         "radius_km": radius_km,
         "block_km": float(cfg.get("block_km", 5)),
         "candidates": int(len(cand_idx)),
-        "demand_squares": int(len(dem_idx)),
+        "demand_squares": int(in_plan.sum()),
+        "whatif": {"file": "whatif.npz", "thresholds": thresholds, "squares": int(len(dem_idx)), "pairs": int(counts.sum()), "candidates": int(len(cand_idx))},
         "demand_people": total,
         "reached_people": cum,
         "reached_share": cum / total if total else 0.0,
         "island_people": float(w_dem[island].sum()),
         "units": rows,
         "curve": [r["cumulative_share"] for r in rows],
-        "cells": [[int(dem_idx[k]), int(assign[k])] for k in range(len(dem_idx))],
+        "cells": [[int(dem_idx[k]), int(assign[k])] for k in range(len(dem_idx)) if in_plan[k]],
     }
     with pd.ExcelWriter(out_dir / "egsupf-plan.xlsx") as xw:
         units.to_excel(xw, sheet_name="Plan", index=False)

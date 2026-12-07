@@ -172,6 +172,7 @@ level = "1"
 name = "test roads"
 url = "https://t/roads.pbf"
 thresholds_min = [10, 20, 30]
+exclude = "ferry"
 batch = 7
 
 [thrive]
@@ -244,8 +245,8 @@ def fake_osrm(url):
     for i in src:
         row = []
         for j in dst:
-            if pts.iloc[i].x > X0 + 50000:
-                row.append(30000.0)
+            if (pts.iloc[i].x > X0 + 50000) != (pts.iloc[j].x > X0 + 50000):
+                row.append(None if "exclude=ferry" in url else 30000.0)
             else:
                 row.append(pts.iloc[i].distance(pts.iloc[j]) / 1000.0 * 60.0)
         rows.append(row)
@@ -361,10 +362,10 @@ def test_road_times(routed):
     assert summary["families"]["minutes"] == ["10min", "20min", "30min"]
     cells = gpd.read_file(out / "cells.gpkg")
     island = cells["lau_id"] == "02010101"
-    assert np.allclose(cells.loc[island, "drive_min_hospital"], 500.0)
+    assert cells.loc[island, "drive_min_hospital"].isna().all()
     main = cells.loc[~island]
     assert np.allclose(main["drive_min_hospital"], main["dist_hospital_km"], atol=0.01)
-    assert summary["roads"]["cells_without_route"] == 0
+    assert summary["roads"]["cells_without_route"] == int(island.sum())
     dimoi = pd.read_excel(out / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
     isl = dimoi[dimoi["dimos_code"] == "0201"].iloc[0]
     assert pd.isna(isl["mean_minutes_to_hospital"])
@@ -469,8 +470,128 @@ def test_plan_reaches_people(routed, tmp_path):
     import geopandas as gpd2
     cells = gpd2.read_file(out / "cells.gpkg")
     d = cells["drive_min_hospital"].fillna(np.inf)
-    far = ((d > 10) | cells["dist_hospital_km"].isna()) & (cells["vulnerable"] > 0)
+    far = (d > 10) & (cells["vulnerable"] > 0)
     assert ps["demand_people"] == pytest.approx(cells.loc[far, "vulnerable"].sum())
     assert (tmp_path / "plan" / "egsupf-plan.xlsx").exists()
     rep = (tmp_path / "plan" / "report.md").read_text(encoding="utf-8")
     assert chr(8211) not in rep and chr(8212) not in rep
+
+
+def test_whatif_matches_plan(routed, tmp_path):
+    import shutil
+
+    from egsupf.plan import demand_mask, run as run_plan
+    from egsupf.site import write
+
+    summary, out = routed
+    root = tmp_path / "results"
+    shutil.copytree(out, root / "data")
+    urls = []
+
+    def spy(url):
+        urls.append(url)
+        return fake_osrm(url)
+
+    ps = run_plan(root / "data", root / "plan", {"minutes": 20, "units": 3, "min_population": 5, "radius_km": 40, "proxy_km": 40, "thresholds": [10, 20, 30], "exclude": "ferry"}, service="http://osrm.test", get=spy)
+    assert urls and all("exclude=ferry" in u for u in urls)
+    w = np.load(root / "plan" / "whatif.npz")
+    assert ps["whatif"]["candidates"] == len(w["candidates"]) and ps["whatif"]["pairs"] == len(w["cells"])
+    assert w["minutes"].max() <= 30
+    cells = gpd.read_file(root / "data" / "cells.gpkg")
+    vul = cells["vulnerable"].to_numpy()
+    d20 = demand_mask(cells, 20)
+    first = ps["units"][0]
+    k = int(np.flatnonzero(w["candidates"] == first["cell"])[0])
+    sl = slice(w["offsets"][k], w["offsets"][k + 1])
+    hit = w["cells"][sl][(w["minutes"][sl] <= 20) & d20[w["cells"][sl]]]
+    assert vul[hit].sum() == pytest.approx(first["people"])
+    page = write(root / "data", root / "site" / "index.html")
+    import gzip
+
+    blob = gzip.decompress((page.parent / "whatif.bin.gz").read_bytes())
+    head = np.frombuffer(blob[:16], dtype="<u4")
+    n_c, n_p, n_x, n_t = (int(v) for v in head)
+    assert (n_c, n_p, n_x, n_t) == (len(w["candidates"]), len(w["cells"]), len(cells), 3)
+    o = 16 + 4 * n_c + 4 * (n_c + 1) + 2 * n_p + n_p
+    bey = np.frombuffer(blob[o:o + n_x], dtype=np.uint8)
+    assert len(blob) == o + n_x
+    for bit, t in enumerate([10, 20, 30]):
+        assert np.array_equal((bey >> bit) & 1, demand_mask(cells, t).astype(np.uint8))
+    html = (page).read_text(encoding="utf-8")
+    assert 'id="secWhat"' in html and '"whatif":{' in html
+
+
+def test_admin_falls_back_to_official_copy(result, tmp_path):
+    import hashlib
+
+    summary, out = result
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    shutil_copy = (out.parent / "admin.xlsx").read_bytes()
+    (ref / "admin.xlsx").write_bytes(shutil_copy)
+    digest = hashlib.sha256(shutil_copy).hexdigest()
+    conf_dir = tmp_path / "conf"
+    conf_dir.mkdir()
+    text = CONFIG.replace('url = "https://t/admin.xlsx"\n', f'url = "https://t/admin-refused.xlsx"\ncopy = "ref/admin.xlsx"\nsha256 = "{digest}"\n')
+    assert "admin-refused" in text
+    cfg = conf_dir / "config.toml"
+    cfg.write_text(text, encoding="utf-8")
+    files = {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+    }
+    s = run(cfg, tmp_path / "out3", LocalFetcher(files), osrm="")
+    assert s["admin"]["used"] is True
+    sources = json.loads((tmp_path / "out3" / "sources.json").read_text(encoding="utf-8"))
+    item = next(x for x in sources["retrieved"] if x["key"] == "admin")
+    assert item["sha256"] == digest and item["copy_in_repository"].endswith("ref/admin.xlsx")
+    regions = pd.read_excel(tmp_path / "out3" / "egsupf-data.xlsx", sheet_name="Regions")
+    assert set(regions["region"]) == {"ΠΕΡΙΦΕΡΕΙΑ ΘΕΣΣΑΛΙΑΣ", "ΠΕΡΙΦΕΡΕΙΑ ΝΟΤΙΟΥ ΑΙΓΑΙΟΥ"}
+
+
+def test_no_results_without_road_times_when_routing_fails(result, tmp_path):
+    summary, out = result
+    files = {
+        "https://t/lau.gpkg": out.parent / "lau.gpkg",
+        "https://t/nuts.geojson": out.parent / "nuts.geojson",
+        "https://t/grid.zip": out.parent / "grid.zip",
+        "https://t/hosp.csv": out.parent / "hosp.csv",
+        "https://t/schools.csv": out.parent / "schools.csv",
+        "https://t/phase-c.xlsx": out.parent / "phase-c.xlsx",
+        "https://t/cells.gpkg": out.parent / "cells.gpkg",
+        "https://t/admin.xlsx": out.parent / "admin.xlsx",
+    }
+
+    def down(url):
+        raise OSError("connection refused")
+
+    with pytest.raises(RuntimeError, match="no results are written without road times"):
+        run(out.parent / "config.toml", tmp_path / "out4", LocalFetcher(files), osrm="http://osrm.test", http=down)
+
+
+def test_coverage_tests_every_candidate():
+    from egsupf.plan import coverage_times
+
+    cand_xy = np.array([[i * 1000.0, 0.0] for i in range(7)])
+    dem_xy = np.array([[i * 1000.0 + 10.0, 0.0] for i in range(7)])
+    ll = np.column_stack([cand_xy[:, 0] / 100000.0, cand_xy[:, 1]])
+    dll = np.column_stack([dem_xy[:, 0] / 100000.0, dem_xy[:, 1]])
+
+    def get(url):
+        import urllib.parse
+
+        path, query = url.split("?", 1)
+        pts = [tuple(map(float, c.split(","))) for c in path.split("/table/v1/driving/")[1].split(";")]
+        q = urllib.parse.parse_qs(query)
+        src = [int(i) for i in q["sources"][0].split(";")]
+        dst = [int(i) for i in q["destinations"][0].split(";")]
+        return {"code": "Ok", "durations": [[abs(pts[i][0] - pts[j][0]) * 100000.0 / 1000.0 * 60.0 for j in dst] for i in src]}
+
+    times = coverage_times(ll, dll, cand_xy, dem_xy, np.zeros(7, int), np.zeros(7, int), 1.5, 10, "http://x", group=2, chunk=3, get=get, exclude="ferry")
+    assert [sorted(idx.tolist()) for idx, _ in times] == [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 6]]
+    assert [m.tolist() for _, m in times][0] == [1, 2]

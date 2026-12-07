@@ -69,7 +69,8 @@ def main(argv: list[str] | None = None) -> int:
         from egsupf.data import load_config
         from egsupf.plan import run as run_plan
 
-        run_plan(Path(args.results), Path(args.out), load_config(Path(args.config)).get("plan", {}))
+        conf = load_config(Path(args.config))
+        run_plan(Path(args.results), Path(args.out), {**conf.get("plan", {}), "exclude": conf.get("roads", {}).get("exclude")})
         return 0
     if args.command == "regions":
         from egsupf.regions import run as run_regions
