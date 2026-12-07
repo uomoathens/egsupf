@@ -1,0 +1,58 @@
+Obtaining file:///home/runner/work/egsupf/egsupf
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Installing backend dependencies: started
+  Installing backend dependencies: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: numpy>=1.24 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (2.5.5)
+Requirement already satisfied: openpyxl>=3.1 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (3.1.5)
+Requirement already satisfied: pandas>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (3.1.2)
+Requirement already satisfied: scipy>=1.11 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (1.18.1)
+Collecting osmium>=4.0 (from egsupf==0.8.0)
+  Downloading osmium-4.3.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (3.7 kB)
+Requirement already satisfied: geopandas>=1.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (1.2.1)
+Requirement already satisfied: pyogrio>=0.9 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (0.13.0)
+Requirement already satisfied: pyproj>=3.6 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (3.8.0)
+Requirement already satisfied: shapely>=2 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from egsupf==0.8.0) (2.2.0)
+Requirement already satisfied: packaging in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from geopandas>=1.0->egsupf==0.8.0) (26.4)
+Requirement already satisfied: et-xmlfile in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from openpyxl>=3.1->egsupf==0.8.0) (2.0.0)
+Collecting requests (from osmium>=4.0->egsupf==0.8.0)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Requirement already satisfied: python-dateutil>=2.9.0 in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pandas>=2->egsupf==0.8.0) (4.0.0)
+Requirement already satisfied: certifi in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from pyogrio>=0.9->egsupf==0.8.0) (2026.11.20)
+Requirement already satisfied: tzdata in /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages (from python-dateutil>=2.9.0->pandas>=2->egsupf==0.8.0) (2026.6)
+Collecting charset_normalizer<4,>=2 (from requests->osmium>=4.0->egsupf==0.8.0)
+  Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+Collecting idna<4,>=2.5 (from requests->osmium>=4.0->egsupf==0.8.0)
+  Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+Collecting urllib3<3,>=1.26 (from requests->osmium>=4.0->egsupf==0.8.0)
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Downloading osmium-4.3.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (1.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.9/1.9 MB 26.1 MB/s  0:00:00
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+Downloading idna-3.21-py3-none-any.whl (69 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Building wheels for collected packages: egsupf
+  Building editable for egsupf (pyproject.toml): started
+  Building editable for egsupf (pyproject.toml): finished with status 'done'
+  Created wheel for egsupf: filename=egsupf-0.8.0-py3-none-any.whl size=7909 sha256=6c84edf897a4b7517fb2d97af8e8063c6b4d87b3d4387c7656159fb0c77b2463
+  Stored in directory: /tmp/pip-ephem-wheel-cache-rq2g6avl/wheels/b3/8a/b2/021a2eeb3483544ead0ea851b8a19f8c9149b6b89e005028fc
+Successfully built egsupf
+Installing collected packages: urllib3, idna, charset_normalizer, requests, osmium, egsupf
+  Attempting uninstall: egsupf
+    Found existing installation: egsupf 0.8.0
+    Uninstalling egsupf-0.8.0:
+      Successfully uninstalled egsupf-0.8.0
+
+Successfully installed charset_normalizer-3.5.3 egsupf-0.8.0 idna-3.21 osmium-4.3.2 requests-2.34.2 urllib3-2.8.0
+downloaded flood: 60,071,936 bytes from https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg
+disaster standing: 70860 road segments under water, 4,691 km
+disaster observed: 131369 road segments under water, 8,188 km
+disaster maximum: 71388 road segments under water, 4,707 km
+cp: cannot open '/home/runner/work/_temp/osrm/greece.osrm.fileIndex' for reading: Permission denied
