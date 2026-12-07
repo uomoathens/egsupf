@@ -82,6 +82,8 @@ Since release 0.16.1 the multi-purpose regional surgeries (Πολυδύναμα 
 
 Since release 0.16.2, 1,384 of the 1,432 regional surgeries of the Ministry list are on the map (96.6 %, from 1,292). 92 surgeries whose name ELSTAT spells differently (for example Απείρανθος, written Απεράθου in the census) were matched one by one to their ELSTAT community inside the municipality given by the list; each one carries the note "spelled differently in the ELSTAT census" in the workbook. Each surgery is now moved to its settlement as drawn on OpenStreetMap when exactly one settlement of that name lies within 10 km and in the same municipality; otherwise it stays in the most populated 1 km square of its community. The 48 still left out are listed with their reason in the workbook.
 
+Since release 0.16.3 two Health Centres of the official workbook sit in their town: the Health Centre of Ithaca in Vathy and the Health Centre of Megalopoli in Megalopoli. The positions taken from the map of the 6th Health Region had put them 8 km and 6 km away, which made Vathy look more than 20 minutes from its own Health Centre. Every Health Centre was checked against the most populated square of the community that carries its name; these two were the only ones far from their town without an address that explains it.
+
 Each Region also has its own workbook in Greek in [`results/regions`](https://github.com/uomoathens/egsupf/tree/main/results/regions), with five sheets: a summary, all its municipalities, all its local communities, the units of the plan that serve it, and the sources. The workbooks are rebuilt automatically after every run.
 
 | Source | Use |
