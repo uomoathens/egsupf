@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+WAITING = "waiting for its settlement on OpenStreetMap"
 COLUMNS = ["ype", "name", "regional_unit", "municipality_listed", "dimos_code", "municipality", "community", "settlement", "matched_by", "placed", "note"]
 STOP = {"ΠΕΡΙΦΕΡΕΙΑΚΗ", "ΕΝΟΤΗΤΑ", "ΔΗΜΟΣ", "ΔΗΜΟΤΙΚΗ", "ΤΟΠΙΚΗ", "ΚΟΙΝΟΤΗΤΑ", "ΚΑΙ", "ΤΟ", "Η", "Ο", "ΟΙ", "ΤΑ", "ΤΟΥ", "ΤΗΣ", "ΤΩΝ"}
 
@@ -77,13 +78,13 @@ def place(listed: pd.DataFrame, cells: pd.DataFrame, names: dict) -> pd.DataFram
             out.at[i, "note"] = "no inhabited 1 km square in its municipality"
             continue
         laus = list(dict.fromkeys(g["lau_id"].astype(str)))
-        if r["matched_by"] == "municipality of ELSTAT":
+        if r["matched_by"] in ("municipality of ELSTAT", "settlement on OpenStreetMap"):
             label = g["population"].astype(float).idxmax()
             out.at[i, "lau_id"] = str(g.loc[label, "lau_id"])
             out.at[i, "cell"] = int(cells.index.get_loc(label))
             out.at[i, "x"] = float(g.loc[label, "x"])
             out.at[i, "y"] = float(g.loc[label, "y"])
-            out.at[i, "placed_by"] = "most populated square of its municipality"
+            out.at[i, "placed_by"] = WAITING if r["matched_by"] == "settlement on OpenStreetMap" else "most populated square of its municipality"
             continue
         hit = [l for l in laus if same_name(r["community"], _plain(names.get(l, "")))]
         if len(hit) > 1:
@@ -160,9 +161,12 @@ def refine(placed: pd.DataFrame, places: pd.DataFrame, crs: int = 3035, metres: 
         r = out.loc[i]
         if r["placed_by"].endswith("municipality") and not r["settlement"]:
             continue
+        waiting = r["placed_by"] == WAITING
+        if waiting and home is None:
+            continue
         wanted = [w for w in (_listed(r["name"]), r["settlement"], r["community"]) if w]
         d = np.hypot(qx - float(r["x"]), qy - float(r["y"]))
-        near = np.flatnonzero(d <= metres)
+        near = np.arange(len(qx)) if waiting else np.flatnonzero(d <= metres)
         hit = [j for j in near if any(same_name(w, n) for w in wanted for n in places.iloc[j]["names"]) and (home is None or home[j] == r["dimos_code"])]
         if len(hit) != 1:
             continue
@@ -171,4 +175,13 @@ def refine(placed: pd.DataFrame, places: pd.DataFrame, crs: int = 3035, metres: 
         out.at[i, "lat"] = float(places.iloc[j]["lat"])
         out.at[i, "osm"] = str(places.iloc[j]["osm"])
         out.at[i, "placed_by"] = "settlement on OpenStreetMap"
+    return out
+
+
+def settle(placed: pd.DataFrame) -> pd.DataFrame:
+    out = placed.copy()
+    left = out["placed"] & (out["placed_by"] == WAITING)
+    out.loc[left, "placed"] = False
+    out.loc[left, "placed_by"] = ""
+    out.loc[left, "note"] = "its settlement is not found once, and only once, on OpenStreetMap inside its municipality"
     return out

@@ -1249,3 +1249,20 @@ def test_square_on_a_border_is_shared_by_area():
     assert tot.loc["0101", "population"] == pytest.approx(75.0) and tot.loc["0102", "population"] == pytest.approx(65.0)
     assert tot["population"].sum() == pytest.approx(140.0) and tot.loc["0102", "underserved_45min"] == pytest.approx(7.5)
     assert w["drive_min_hospital"].tolist().count(50.0) == 2
+
+
+def test_surgery_known_only_by_its_settlement_needs_the_map():
+    from egsupf.surgeries import WAITING, refine, settle
+
+    pts = gpd.GeoSeries(gpd.points_from_xy([26.98, 26.90], [36.95, 36.99]), crs=4326).to_crs(3035)
+    base = {"kind": "Π.Ι.", "ype": 2, "regional_unit": "ΚΑΛΥΜΝΟΥ", "municipality_listed": "ΚΑΛΥΜΝΙΩΝ", "dimos_code": "6101", "municipality": "ΔΗΜΟΣ ΚΑΛΥΜΝΙΩΝ", "community": "", "matched_by": "settlement on OpenStreetMap", "placed": True, "note": "", "source": "", "lau_id": "", "cell": 0, "placed_by": WAITING, "x": pts.x[0], "y": pts.y[0], "lon": 26.98, "lat": 36.95}
+    placed = pd.DataFrame([dict(base, name="Π.Ι. ΨΕΡΙΜΟΥ", settlement="Ψέριμος"), dict(base, name="Π.Ι. ΒΑΡΕΙΑΣ", settlement="Βαρειά")])
+    places = pd.DataFrame([{"osm": "n9", "names": ["Ψέριμος"], "lon": 27.13, "lat": 36.93}])
+    q = gpd.GeoSeries(gpd.points_from_xy([27.13], [36.93]), crs=4326).to_crs(3035)
+    home = pd.DataFrame({"x": [q.x[0]], "y": [q.y[0]], "dimos_code": ["6101"]})
+    assert refine(placed, places).loc[0, "placed_by"] == WAITING
+    r = settle(refine(placed, places, cells=home))
+    assert r.loc[0, "placed"] and r.loc[0, "osm"] == "n9" and r.loc[0, "lon"] == 27.13
+    assert not r.loc[1, "placed"] and r.loc[1, "note"].startswith("its settlement is not found")
+    other = home.assign(dimos_code="6106")
+    assert not settle(refine(placed, places, cells=other)).loc[0, "placed"]

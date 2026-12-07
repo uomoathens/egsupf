@@ -763,7 +763,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         care = {"used": False}
         surgeries_out = None
         if road["used"] and cfg.get("surgeries"):
-            from egsupf.surgeries import coverage, extract_places, load as load_surgeries, place as place_surgeries, refine as refine_surgeries
+            from egsupf.surgeries import coverage, extract_places, load as load_surgeries, place as place_surgeries, refine as refine_surgeries, settle as settle_surgeries
 
             sc = cfg["surgeries"]
             spath = src.local("surgeries", sc["name"], config_path.resolve().parent.parent / sc["copy"], sc["sha256"], sc["url"], list(sc.get("pages", [sc["url"]])))
@@ -781,6 +781,8 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 print(f"regional surgeries moved to their settlement on OpenStreetMap: {int((placed['placed_by'] == 'settlement on OpenStreetMap').sum())}", flush=True)
             else:
                 placed["osm"] = ""
+            placed = settle_surgeries(placed)
+            got = placed["placed"].to_numpy()
             s_ll = placed.loc[got, ["lon", "lat"]].to_numpy(dtype=float)
             single = (placed["kind"] == "Π.Ι.").to_numpy()
             share = float(got[single].mean()) if single.any() else 0.0
