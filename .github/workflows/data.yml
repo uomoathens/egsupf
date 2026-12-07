@@ -2,6 +2,8 @@ name: data
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 3 4 * *"
   push:
     branches: [main]
     paths:

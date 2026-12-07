@@ -91,28 +91,92 @@ tolerance = 0.02
 source = "ELSTAT, Results of the 2021 Population and Housing Census (persons aged 65 and over)"
 
 [disaster]
-name = "THRIVE Phase 1, flood extent of Storm Daniel from Copernicus EMS EMSR692"
-url = "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg"
-event = "Storm Daniel, Thessaly, September 2023"
 study_km = 40
 delay_min = 10
 
+[disaster.flood]
+name = "THRIVE Phase 1, flood extent of Storm Daniel from Copernicus EMS EMSR692"
+url = "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg"
+
+[disaster.effis]
+name = "Copernicus EFFIS burnt areas (European Forest Fire Information System)"
+url = "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip"
+licence = "https://forest-fire.emergency.copernicus.eu/about-effis/data-license"
+date_fields = ["FIREDATE", "firedate", "FIRE_DATE", "INITIALDATE", "initialdate"]
+
 [[disaster.scenarios]]
-key = "standing"
+key = "daniel_standing"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
 layer = "observed-by-class"
 classes = ["Flooded area"]
 name = "Observed standing water"
 name_el = "Νερό που παρατηρήθηκε"
 
 [[disaster.scenarios]]
-key = "observed"
+key = "daniel_observed"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
 layer = "observed-by-class"
 classes = ["Flooded area", "Flood trace"]
 name = "Observed water and flood traces"
 name_el = "Νερό και ίχνη πλημμύρας"
 
 [[disaster.scenarios]]
-key = "maximum"
+key = "daniel_maximum"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
 layer = "cems-maximum-water-extent"
 name = "Copernicus maximum water extent"
 name_el = "Μέγιστη έκταση νερού του Copernicus"
+
+[[disaster.scenarios]]
+key = "fire_evia_2021"
+kind = "fire"
+event = "Wildfire of North Evia, August 2021"
+event_el = "Πυρκαγιά της Βόρειας Εύβοιας, Αύγουστος 2021"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL642"]
+start = "2021-08-02"
+end = "2021-08-20"
+min_ha = 20000
+
+[[disaster.scenarios]]
+key = "fire_evros_2023"
+kind = "fire"
+event = "Wildfire of Evros, August 2023"
+event_el = "Πυρκαγιά του Έβρου, Αύγουστος 2023"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL511"]
+start = "2023-08-19"
+end = "2023-09-15"
+min_ha = 50000
+
+[[disaster.scenarios]]
+key = "fire_rhodes_2023"
+kind = "fire"
+event = "Wildfire of Rhodes, July 2023"
+event_el = "Πυρκαγιά της Ρόδου, Ιούλιος 2023"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL421"]
+start = "2023-07-18"
+end = "2023-07-31"
+min_ha = 8000
+
+[[disaster.scenarios]]
+key = "fire_attica_2024"
+kind = "fire"
+event = "Wildfire of North-East Attica, August 2024"
+event_el = "Πυρκαγιά της Βορειοανατολικής Αττικής, Αύγουστος 2024"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL301", "EL305"]
+start = "2024-08-11"
+end = "2024-08-14"
+min_ha = 5000

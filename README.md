@@ -78,13 +78,25 @@ Version 0.6.0 turns the page into a tool for a decision. A Mayor or a Regional G
 
 The numbers come from the same road times as the plan below: for one inhabited square in every block of about 5 by 5 km that has people beyond reach within 75 km, the routing service computes the time by road, never by ferry, to every such square, and the page keeps every time up to 60 minutes. A click is matched to the nearest of these places. The times travel to the page in one compressed file, `docs/whatif.bin.gz`, and are summed in the browser, so the answer is the same as the one the plan would give.
 
-## Disaster mode: if the water of Storm Daniel came back
+## Disaster mode: floods and wildfires
 
-Version 0.8.0 asks the question a Civil Protection service faces in the first hours of a flood: who can no longer reach a hospital? The flood comes from [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), which maps the water of Storm Daniel from the Copernicus Emergency Management Service (activation EMSR692) under three definitions: the standing water observed by satellite, that water together with the traces it left, and the maximum water extent of Copernicus.
+Version 0.8.0 asked the question a Civil Protection service faces in the first hours of a flood: who can no longer reach a hospital? Version 0.9.0 asks it for wildfires too. Each event is read from an official map made by satellite:
 
-For each definition the workflow closes, in the routing service, every road segment of OpenStreetMap whose middle or ends lie under water (OSRM traffic update with speed 0; bridges and tunnels stay open), takes out any hospital under water, and checks the closure before it keeps any number: it routes across the longest closed roads, first on the normal network, where the route uses them, then on the flooded one, where it must not. If any closed road is still used, the run stops. It then computes again, for every inhabited square within 40 km of the water, the time by road to the nearest open public general hospital, never by ferry, and counts the older people and children who are in the water, who are cut off from every hospital by road, who are pushed beyond 45 minutes and who are delayed by 10 minutes or more. The results are in `results/disaster`, by municipality and by local community, and on the page, where the dossier of each municipality and region carries them too.
+| Event | Source |
+| --- | --- |
+| Storm Daniel flood, Thessaly, September 2023, under three definitions (standing water observed, water with flood traces, Copernicus maximum water extent) | [THRIVE Phase 1](https://github.com/uomoathens/thrive/tree/main/results/phase-b), from Copernicus EMS activation EMSR692 |
+| Wildfire of North Evia, August 2021 | Copernicus EFFIS burnt areas, fires that started between 2 and 20 August 2021 in the regional unit of Evvoia (EL642) |
+| Wildfire of Evros, August 2023 | Copernicus EFFIS, 19 August to 15 September 2023, regional unit of Evros (EL511) |
+| Wildfire of Rhodes, July 2023 | Copernicus EFFIS, 18 to 31 July 2023, regional unit EL421 |
+| Wildfire of North-East Attica, August 2024 | Copernicus EFFIS, 11 to 14 August 2024, regional units EL301 and EL305 |
 
-The residents in the water agree with THRIVE (about 34,000 under standing water, 58,000 with the traces and 36,000 under the maximum extent), because both read the same Copernicus maps over the same census grid.
+For each event the workflow closes, in the routing service, every road segment of OpenStreetMap whose middle or ends lie inside the flooded or burnt area (OSRM traffic update with speed 0; bridges and tunnels stay open), takes out any hospital inside it, and checks the closure before it keeps any number: it routes across the closed roads, first on the normal network, where the route uses them, then on the network of the event, where it must not. If any closed road is still used, the run stops. If a burnt area found in EFFIS is smaller than a floor set for each fire, the run stops too, since the wrong fires would have been read. It then computes again, for every inhabited square within 40 km of the area, the time by road to the nearest open public general hospital, never by ferry, and counts the older people and children inside the area, those cut off from every hospital by road, those pushed beyond 45 minutes and those delayed by 10 minutes or more. During a wildfire roads close while it burns and reopen after it, so the fire results describe the days of the fire. The results are in `results/disaster`, by municipality and by local community, and on the page, where the dossier of each municipality and region carries them too.
+
+For the flood, the residents in the water agree with THRIVE (about 34,000 under standing water, 58,000 with the traces and 36,000 under the maximum extent), because both read the same Copernicus maps over the same census grid.
+
+## Updated every month
+
+The workflow `data` runs by itself on the 4th day of every month, so that the road network of OpenStreetMap, the hospitals reported to Eurostat, the results of THRIVE and the wildfires of EFFIS stay current. The model, the page, the workbooks of the regions and the dossiers follow it on their own. A run that fails publishes nothing and leaves the results as they were.
 
 ## A dossier for every municipality and every region
 

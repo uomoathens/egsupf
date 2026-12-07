@@ -606,13 +606,15 @@ def _flood_file(path):
     gpd.GeoDataFrame(geometry=[b(X0 + 10000, Y0 - 5000, X0 + 13000, Y0 + 15000)], crs=3035).to_file(path, layer="cems-maximum-water-extent", driver="GPKG")
 
 
+EV = {"kind": "flood", "event": "Flood", "event_el": "Πλημμύρα"}
 DIS = {
     "study_km": 40,
     "delay_min": 10,
+    "effis": {"date_fields": ["FIREDATE"]},
     "scenarios": [
-        {"key": "standing", "layer": "observed-by-class", "classes": ["Flooded area"], "name": "Observed standing water", "name_el": "Νερό"},
-        {"key": "observed", "layer": "observed-by-class", "classes": ["Flooded area", "Flood trace"], "name": "Observed water and traces", "name_el": "Νερό και ίχνη"},
-        {"key": "maximum", "layer": "cems-maximum-water-extent", "name": "Maximum", "name_el": "Μέγιστο"},
+        {**EV, "key": "standing", "layer": "observed-by-class", "classes": ["Flooded area"], "name": "Observed standing water", "name_el": "Νερό"},
+        {**EV, "key": "observed", "layer": "observed-by-class", "classes": ["Flooded area", "Flood trace"], "name": "Observed water and traces", "name_el": "Νερό και ίχνη"},
+        {**EV, "key": "maximum", "layer": "cems-maximum-water-extent", "name": "Maximum", "name_el": "Μέγιστο"},
     ],
 }
 
@@ -650,11 +652,12 @@ def test_disaster_counts_who_is_cut_off(routed, tmp_path):
     bands = {"standing": (X0 + 10000, X0 + 12000), "observed": (X0 + 10000, X0 + 13000), "maximum": (X0 + 10000, X0 + 13000)}
     from egsupf.disaster import scenario_geometry
 
-    info = {"bounds_3035": [X0 + 10000, Y0 - 5000, X0 + 13000, Y0 + 15000], "scenarios": []}
+    info = {"scenarios": []}
     for s in DIS["scenarios"]:
         (work / s["key"]).mkdir(parents=True, exist_ok=True)
-        gpd.GeoDataFrame(geometry=[scenario_geometry(flood, s)], crs=3035).to_file(work / s["key"] / "water.gpkg", driver="GPKG")
-        info["scenarios"].append({"key": s["key"], "closed_segments": 3, "closed_pairs": 6, "closed_km": 1.5, "area_km2": 40.0})
+        geom = scenario_geometry({"flood": flood}, s, DIS)
+        gpd.GeoDataFrame(geometry=[geom], crs=3035).to_file(work / s["key"] / "area.gpkg", driver="GPKG")
+        info["scenarios"].append({"key": s["key"], "bounds_3035": list(geom.bounds), "closed_segments": 3, "closed_pairs": 6, "closed_km": 1.5, "area_km2": 40.0})
     (work / "closures.json").write_text(json.dumps(info), encoding="utf-8")
     for s in DIS["scenarios"]:
         route_scenario(out, DIS, work, s["key"], "http://scen", "ferry", 7, _band_get(*bands[s["key"]]))
@@ -666,14 +669,14 @@ def test_disaster_counts_who_is_cut_off(routed, tmp_path):
         lo, hi = bands[s["key"]]
         expected = cells.loc[main & (cx >= hi), "vulnerable"].sum()
         assert s["vulnerable_cut_off"] == pytest.approx(expected)
-        assert s["vulnerable_in_water"] > 0
+        assert s["vulnerable_inside"] > 0
+        assert len(s["cells"]) == len(np.load(work / f"{s['key']}.npz")["cells"])
     st = res["scenarios"][0]
     inside = cells.loc[main & (cx > X0 + 10000) & (cx < X0 + 12000), "vulnerable"].sum()
-    assert st["vulnerable_in_water"] == pytest.approx(inside)
+    assert st["vulnerable_inside"] == pytest.approx(inside)
     assert (tmp_path / "disaster" / "egsupf-disaster.xlsx").exists()
     rep = (tmp_path / "disaster" / "report.md").read_text(encoding="utf-8")
     assert chr(8211) not in rep and chr(8212) not in rep
-    assert len(res["cells"]) == len(np.load(work / "standing.npz")["cells"])
 
 
 def test_disaster_closes_only_roads_under_water(tmp_path):
@@ -695,14 +698,14 @@ def test_disaster_closes_only_roads_under_water(tmp_path):
     w.add_node(osmium.osm.mutable.Node(id=10, location=(ll.iloc[1].x + 0.03, ll.iloc[1].y + 0.005)))
     w.add_way(osmium.osm.mutable.Way(id=103, nodes=[9, 10], tags={"highway": "track"}))
     w.close()
-    info = closures(DIS, flood, pbf, tmp_path / "work")
+    info = closures(DIS, {"flood": flood}, pbf, tmp_path / "work")
     rows = (tmp_path / "work" / "standing" / "closed.csv").read_text(encoding="utf-8").split()
     assert {"1,2,0", "2,1,0", "2,3,0", "3,2,0"} <= set(rows)
     assert not any(r.startswith("4,") or r.startswith("5,") for r in rows)
     probes = json.loads((tmp_path / "work" / "standing" / "probes.json").read_text(encoding="utf-8"))
     assert {tuple(p[:2]) for p in probes[:2]} == {(1, 2), (2, 3)}
     assert (9, 10) in {tuple(p[:2]) for p in probes}
-    assert (tmp_path / "work" / "standing" / "water.gpkg").exists() and len(info["bounds_3035"]) == 4
+    assert (tmp_path / "work" / "standing" / "area.gpkg").exists() and len(info["scenarios"][0]["bounds_3035"]) == 4
 
 
 def test_disaster_refuses_a_network_that_ignores_the_closure():
@@ -726,3 +729,21 @@ def test_disaster_refuses_a_network_that_ignores_the_closure():
         verify_closure(probes, "http://base", "http://scen", open_)
     with pytest.raises(RuntimeError, match="could not be checked"):
         verify_closure(probes, "http://base", "http://scen", lambda u: {"code": "Ok", "routes": [{"legs": [{"annotation": {"nodes": [9, 8]}}]}]})
+
+
+def test_fire_area_follows_dates_and_regions(tmp_path):
+    from shapely.geometry import box as b
+
+    from egsupf.disaster import fire_geometry
+
+    nuts = gpd.GeoDataFrame({"NUTS_ID": ["EL642", "EL511"]}, geometry=[b(X0, Y0, X0 + 50000, Y0 + 50000), b(X0 + 60000, Y0, X0 + 110000, Y0 + 50000)], crs=3035).to_crs(4326)
+    nuts.to_file(tmp_path / "nuts.geojson", driver="GeoJSON")
+    fires = gpd.GeoDataFrame({"FIREDATE": ["2021-08-03 11:00:00", "2021-08-05", "2021-07-01", "2021-08-04"]}, geometry=[b(X0 + 1000, Y0 + 1000, X0 + 11000, Y0 + 11000), b(X0 + 20000, Y0 + 20000, X0 + 25000, Y0 + 25000), b(X0 + 30000, Y0 + 30000, X0 + 40000, Y0 + 40000), b(X0 + 70000, Y0 + 1000, X0 + 80000, Y0 + 11000)], crs=3035).to_crs(4326)
+    fires.to_file(tmp_path / "effis.gpkg", driver="GPKG")
+    sc = {"key": "f", "kind": "fire", "regions": ["EL642"], "start": "2021-08-02", "end": "2021-08-20", "min_ha": 1000}
+    geom = fire_geometry(tmp_path / "effis.gpkg", tmp_path / "nuts.geojson", sc, {"date_fields": ["FIREDATE"]})
+    assert geom.area / 1e4 == pytest.approx(10000 + 2500, rel=0.01)
+    with pytest.raises(ValueError, match="below the expected"):
+        fire_geometry(tmp_path / "effis.gpkg", tmp_path / "nuts.geojson", {**sc, "min_ha": 20000}, {"date_fields": ["FIREDATE"]})
+    with pytest.raises(ValueError, match="no EFFIS fire"):
+        fire_geometry(tmp_path / "effis.gpkg", tmp_path / "nuts.geojson", {**sc, "start": "2022-01-01", "end": "2022-02-01"}, {"date_fields": ["FIREDATE"]})
