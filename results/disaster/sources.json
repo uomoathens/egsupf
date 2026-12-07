@@ -1,0 +1,31 @@
+{
+ "retrieved": [
+  {
+   "key": "flood",
+   "name": "THRIVE Phase 1, flood extent of Storm Daniel from Copernicus EMS EMSR692",
+   "url": "https://raw.githubusercontent.com/uomoathens/thrive/main/results/phase-b/flood-extent.gpkg",
+   "sha256": "2f6b54fe2f8d65b614616a1eb23ab8b2bce48459012522e404c05c11750d555e",
+   "bytes": 60071936,
+   "retrieved_at": "2026-12-07T12:37:33+00:00",
+   "seconds": 1.3
+  },
+  {
+   "key": "effis",
+   "name": "Copernicus EFFIS burnt areas (European Forest Fire Information System)",
+   "url": "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip",
+   "sha256": "ec44c73bdbda868d4230cfee21165890e64c35e7c72345625d3de3789519cffd",
+   "bytes": 262822600,
+   "retrieved_at": "2026-12-07T12:37:34+00:00",
+   "seconds": 1.4
+  },
+  {
+   "key": "nuts",
+   "name": "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)",
+   "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson",
+   "sha256": "554336d416056abcd1d6f3239e3d5893560ca180056971557403c6fd8ff66d2c",
+   "bytes": 28176705,
+   "retrieved_at": "2026-12-07T12:37:38+00:00",
+   "seconds": 1.8
+  }
+ ]
+}
