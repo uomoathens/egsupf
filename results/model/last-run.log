@@ -12,5 +12,5 @@ held out EL62: network 0.802, linear 0.473
 held out EL63: network 0.710, linear 0.493
 held out EL64: network 0.685, linear 0.666
 held out EL65: network 0.851, linear 0.588
-Shapley efficiency gap: 1.22e-15
+Shapley efficiency gap: 1.11e-15
 done: pooled R2 network 0.823, linear 0.598; 20 places
