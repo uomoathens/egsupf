@@ -1,6 +1,6 @@
 {
-  "egsupf_version": "0.9.0",
-  "generated_at": "2026-12-07T11:22:08+00:00",
+  "egsupf_version": "0.10.1",
+  "generated_at": "2026-12-07T11:39:06+00:00",
   "grid_label": "version 3 (30 May 2026)",
   "grid_layer": "ESTAT_Census_2021_V3",
   "grid_columns_used": {
@@ -62,7 +62,7 @@
     "name": "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM",
     "used": true,
     "file": "greece-261206.osm.pbf",
-    "retrieved_at": "2026-12-07T11:15:59+00:00",
+    "retrieved_at": "2026-12-07T11:33:10+00:00",
     "cells_routed": 29539,
     "cells_without_route": 1510,
     "median_snap_m": 91.19047539
@@ -122,6 +122,150 @@
   "robust_priority_dimoi": 11,
   "robust_priority_communities": 66,
   "checks_passed": true,
+  "primary": {
+    "used": true,
+    "minutes": 30,
+    "centres_found": 167,
+    "centres_used": 0,
+    "regions_accepted": [],
+    "regions_checked": 13,
+    "check": [
+      {
+        "nuts2": "EL30",
+        "region": "Attiki",
+        "region_el": "Αττική",
+        "elstat_2024": 57,
+        "found_on_map": 30,
+        "difference": -27,
+        "allowed": 9,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL41",
+        "region": "Voreio Aigaio",
+        "region_el": "Βόρειο Αιγαίο",
+        "elstat_2024": 10,
+        "found_on_map": 6,
+        "difference": -4,
+        "allowed": 2,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL42",
+        "region": "Notio Aigaio",
+        "region_el": "Νότιο Αιγαίο",
+        "elstat_2024": 14,
+        "found_on_map": 10,
+        "difference": -4,
+        "allowed": 2,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL43",
+        "region": "Kriti",
+        "region_el": "Κρήτη",
+        "elstat_2024": 19,
+        "found_on_map": 6,
+        "difference": -13,
+        "allowed": 3,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL51",
+        "region": "Anatoliki Makedonia, Thraki",
+        "region_el": "Ανατολική Μακεδονία και Θράκη",
+        "elstat_2024": 20,
+        "found_on_map": 8,
+        "difference": -12,
+        "allowed": 3,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL52",
+        "region": "Kentriki Makedonia",
+        "region_el": "Κεντρική Μακεδονία",
+        "elstat_2024": 46,
+        "found_on_map": 23,
+        "difference": -23,
+        "allowed": 7,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL53",
+        "region": "Dytiki Makedonia",
+        "region_el": "Δυτική Μακεδονία",
+        "elstat_2024": 11,
+        "found_on_map": 6,
+        "difference": -5,
+        "allowed": 2,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL54",
+        "region": "Ipeiros",
+        "region_el": "Ήπειρος",
+        "elstat_2024": 20,
+        "found_on_map": 14,
+        "difference": -6,
+        "allowed": 3,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL61",
+        "region": "Thessalia",
+        "region_el": "Θεσσαλία",
+        "elstat_2024": 21,
+        "found_on_map": 11,
+        "difference": -10,
+        "allowed": 3,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL62",
+        "region": "Ionia Nisia",
+        "region_el": "Ιόνια Νησιά",
+        "elstat_2024": 12,
+        "found_on_map": 4,
+        "difference": -8,
+        "allowed": 2,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL63",
+        "region": "Dytiki Ellada",
+        "region_el": "Δυτική Ελλάδα",
+        "elstat_2024": 29,
+        "found_on_map": 17,
+        "difference": -12,
+        "allowed": 4,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL64",
+        "region": "Sterea Ellada",
+        "region_el": "Στερεά Ελλάδα",
+        "elstat_2024": 23,
+        "found_on_map": 14,
+        "difference": -9,
+        "allowed": 3,
+        "accepted": false
+      },
+      {
+        "nuts2": "EL65",
+        "region": "Peloponnisos",
+        "region_el": "Πελοπόννησος",
+        "elstat_2024": 30,
+        "found_on_map": 17,
+        "difference": -13,
+        "allowed": 4,
+        "accepted": false
+      }
+    ],
+    "vulnerable_checked": 0.0,
+    "underserved": 0.0,
+    "source": "Health centres (Κέντρα Υγείας) as mapped in OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0, kept only in regions where their number agrees with ELSTAT",
+    "elstat_source": "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5"
+  },
   "preflight": [
     {
       "check": "census grid, version 3 (30 May 2026)",
