@@ -340,10 +340,37 @@ def lead(families: dict) -> tuple[str, str]:
     return family, s[len(s) // 2]
 
 
+def dimos_of_cells(cells) -> pd.Series:
+    prefix = cells["lau_id"].astype(str).str[:4]
+    if "dimos_code" not in cells.columns:
+        return prefix
+    code = cells["dimos_code"].astype(object).where(cells["dimos_code"].notna() & (cells["dimos_code"].astype(str) != "nan") & (cells["dimos_code"].astype(str) != ""))
+    return code.fillna(prefix).astype(str).str.zfill(4)
+
+
+def dimos_of_communities(cells) -> dict:
+    w = cells["population"] if "population" in cells.columns else pd.Series(1.0, index=cells.index)
+    f = pd.DataFrame({"lau_id": cells["lau_id"].astype(str).to_numpy(), "dimos_code": dimos_of_cells(cells).to_numpy(), "w": w.fillna(0).to_numpy()})
+    g = f.groupby(["lau_id", "dimos_code"])["w"].sum().reset_index().sort_values(["lau_id", "w"], ascending=[True, False])
+    return dict(zip(g.drop_duplicates("lau_id")["lau_id"], g.drop_duplicates("lau_id")["dimos_code"]))
+
+
+def official_boundaries(src, bc: dict, config_path: Path) -> Path:
+    copy = Path(config_path).resolve().parent.parent / bc["copy"]
+    if copy.exists():
+        return src.local("boundaries", bc["name"], copy, bc["sha256"], bc["url"], [bc.get("page", bc["url"])])
+    path = src.get("boundaries", bc["name"], bc["url"], ".zip")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != bc["sha256"]:
+        raise ValueError(f"{bc['name']} does not match its recorded SHA-256 ({digest})")
+    return path
+
+
 def community_table(cells, units, families, top_share):
     t = aggregate(cells, "lau_id", families, top_share)
     meta = pd.DataFrame(units.drop(columns="geometry")).set_index("lau_id")
-    meta["dimos_code"] = meta.index.str[:4]
+    own = dimos_of_communities(cells)
+    meta["dimos_code"] = [own.get(i, str(i)[:4]) for i in meta.index]
     t = meta.join(t, how="left")
     t["grid_population"] = t["grid_population"].fillna(0.0)
     t["difference_vs_lau"] = t["grid_population"] - t["lau_population"]
@@ -563,6 +590,17 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
         cells["region_name"] = reg["region_name"].to_numpy()
         cells["lau_id"] = _attach(pts, units, ["lau_id"], 3000)["lau_id"].to_numpy()
         cells["dimos_code"] = cells["lau_id"].astype(str).str[:4]
+        bc = cfg.get("boundaries")
+        if bc:
+            from egsupf.boundaries import elstat_units
+
+            eu = elstat_units(official_boundaries(src, bc, config_path), bc.get("code", "CODE")).to_crs(crs)
+            hit = _attach(pts, eu, ["code"], 3000)
+            got = hit["code"].notna().to_numpy()
+            cells.loc[got, "dimos_code"] = hit.loc[got, "code"].astype(str).to_numpy()
+            moved = int((cells["dimos_code"] != cells["lau_id"].astype(str).str[:4]).sum())
+            preflight.append({"check": "municipality of every square from the official boundaries of ELSTAT", "ok": bool(got.all()), "error": None if got.all() else f"{int((~got).sum())} squares outside every boundary kept the code of their community"})
+            print(f"municipalities: {int(got.sum())} squares placed in the official boundaries of ELSTAT, {int((~got).sum())} not, {moved} differ from the code of their community", flush=True)
         cells["landmass_id"] = _attach(pts, parts, ["landmass_id"], 3000)["landmass_id"].fillna(-1).astype(int).to_numpy()
         print(f"Greek populated cells: {len(cells)} (foreign cells dropped {dropped_foreign}, unplaced {dropped_none})", flush=True)
 
@@ -760,6 +798,16 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 frame[col] = frame[key].map(g[col].sum(min_count=1)).where(frame["primary_checked"])
                 frame[f"share_{col}"] = (frame[col] / frame["vulnerable"]).where(frame["primary_checked"] & (frame["vulnerable"] > 0))
         check = checks(cells, cfg)
+        mc = cfg.get("municipality_check")
+        if mc and admin is not None and "elstat_population" in dimoi.columns:
+            e = pd.to_numeric(dimoi["elstat_population"], errors="coerce")
+            g = pd.to_numeric(dimoi["grid_population"], errors="coerce").fillna(0.0)
+            known = e > 0
+            ok = known & ((g - e).abs() / e.where(known) <= float(mc["each"]))
+            share = float(ok.sum() / known.sum()) if known.any() else 0.0
+            check.append({"check": mc["name"], "egsupf": int(ok.sum()), "official": int(known.sum()), "relative_difference": share - 1.0, "tolerance": 1.0 - float(mc["share"]), "within_tolerance": bool(share >= float(mc["share"])), "source": mc["source"]})
+            far = dimoi.loc[known & ~ok, ["dimos_code", "municipality", "grid_population", "elstat_population"]]
+            print(f"municipalities within {float(mc['each']) * 100:.0f} % of the census: {int(ok.sum())} of {int(known.sum())}; outside: {far.to_dict(orient='records')}", flush=True)
         family, mid = lead(families)
 
         vul_total = float(cells["vulnerable"].sum())

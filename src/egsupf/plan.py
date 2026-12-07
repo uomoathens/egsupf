@@ -175,7 +175,9 @@ def run(results: Path, out_dir: Path, cfg: dict, service: str | None = None, get
         thresholds = sorted(set(thresholds) | {minutes})
     cells = gpd.read_file(results / "cells.gpkg", ignore_geometry=True)
     cells["lau_id"] = cells["lau_id"].astype(str)
-    cells["dimos_code"] = cells["lau_id"].str[:4]
+    from egsupf.data import dimos_of_cells
+
+    cells["dimos_code"] = dimos_of_cells(cells)
     comm = pd.read_excel(results / "egsupf-data.xlsx", sheet_name="Communities", dtype={"lau_id": str})
     dim = pd.read_excel(results / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
     cname = dict(zip(comm["lau_id"], comm["lau_name"].map(clean)))

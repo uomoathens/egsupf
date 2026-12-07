@@ -1,5 +1,7 @@
+import hashlib
 import json
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -1035,3 +1037,99 @@ def test_boundaries_and_map_data(routed, tmp_path):
     (data_dir / FILE).unlink()
     write(data_dir, page)
     assert not (page.parent / "boundaries.json").exists()
+
+
+def test_official_boundaries_of_elstat(routed, tmp_path):
+    import shutil
+    import zipfile
+
+    import geopandas as gpd
+
+    from egsupf import boundaries as bd
+    from egsupf.download import LocalFetcher
+
+    summary, out = routed
+    data_dir = tmp_path / "results" / "data"
+    shutil.copytree(out, data_dir)
+    cells = gpd.read_file(data_dir / "cells.gpkg")
+    units = cells[["lau_id", "geometry"]].assign(CODE=cells["lau_id"].astype(str).str[:4], NAME_GR="ΔΗΜΟΣ").dissolve(by="CODE").reset_index()[["CODE", "NAME_GR", "geometry"]].to_crs(2100)
+    shp = tmp_path / "shp"
+    shp.mkdir()
+    units.to_file(shp / "Municipalities2021.shp", encoding="utf-8")
+    archive = tmp_path / "DHMOI_2021.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        for f in shp.iterdir():
+            z.write(f, "\u0083\u0086\u008b/" + f.name)
+    got = bd.elstat_units(archive, "CODE")
+    assert sorted(got["code"]) == ["0101", "0201"] and got.crs.to_epsg() == 2100
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    root = tmp_path / "repo"
+    (root / "config").mkdir(parents=True)
+    (root / "data" / "reference").mkdir(parents=True)
+    conf = (Path(__file__).resolve().parent.parent / "config" / "greece.toml").read_text(encoding="utf-8")
+    conf = conf.replace("b16817eb6f1a2c2527a598c3d7e6c0a16a4bc017f756d64ceedcb963d96d1174", digest)
+    (root / "config" / "greece.toml").write_text(conf, encoding="utf-8")
+    shutil.copy(archive, root / "data" / "reference" / "DHMOI_2021.zip")
+    path = bd.run(root / "config" / "greece.toml", data_dir, LocalFetcher({}))
+    geo = json.loads(path.read_text(encoding="utf-8"))
+    assert geo["missing"] == [] and "ELSTAT" in geo["source"]["name"] and geo["source"]["sha256"] == digest
+    assert geo["source"]["how"].startswith("copy in the repository")
+    from egsupf.site import build_data
+    data = build_data(data_dir)
+    assert any("ELSTAT" in s["name"] and "digital cartographic" in s["name"] for s in data["sources"])
+    (root / "data" / "reference" / "DHMOI_2021.zip").write_bytes(b"changed")
+    with pytest.raises(RuntimeError):
+        bd.run(root / "config" / "greece.toml", data_dir, LocalFetcher({}))
+
+
+def test_municipality_from_official_boundaries_not_from_community_code(result, tmp_path):
+    summary, out = result
+    b = unit_boxes()
+    from shapely.ops import unary_union
+
+    shp = tmp_path / "elstat"
+    shp.mkdir()
+    gpd.GeoDataFrame({"CODE": ["0201", "0101"], "NAME_GR": ["ΔΗΜΟΣ ΝΗΣΟΥ", "ΔΗΜΟΣ Α"]}, geometry=[unary_union([b["A"], b["B"]]), b["C"]], crs=3035).to_crs(2100).to_file(shp / "Municipalities2021.shp", encoding="utf-8")
+    archive = tmp_path / "data" / "reference" / "DHMOI_2021.zip"
+    archive.parent.mkdir(parents=True)
+    with zipfile.ZipFile(archive, "w") as z:
+        for f in shp.iterdir():
+            z.write(f, "x/" + f.name)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    extra = f'''
+[boundaries]
+name = "ELSTAT boundaries, test"
+url = "https://t/dhmoi.zip"
+copy = "data/reference/DHMOI_2021.zip"
+sha256 = "{digest}"
+code = "CODE"
+
+[municipality_check]
+name = "Municipalities within 25 % of the census"
+each = 0.25
+share = 0.95
+source = "test"
+'''
+    cfgdir = tmp_path / "config"
+    cfgdir.mkdir()
+    cfg = cfgdir / "config.toml"
+    cfg.write_text(CONFIG + extra, encoding="utf-8")
+    files = {k: out.parent / v for k, v in {"https://t/lau.gpkg": "lau.gpkg", "https://t/nuts.geojson": "nuts.geojson", "https://t/grid.zip": "grid.zip", "https://t/hosp.csv": "hosp.csv", "https://t/schools.csv": "schools.csv", "https://t/phase-c.xlsx": "phase-c.xlsx", "https://t/cells.gpkg": "cells.gpkg", "https://t/admin.xlsx": "admin.xlsx"}.items()}
+    s2 = run(cfg, tmp_path / "out2", LocalFetcher(files), osrm="")
+    cells = gpd.read_file(tmp_path / "out2" / "cells.gpkg", ignore_geometry=True)
+    big = cells["x"] < X0 + 50000
+    assert set(cells.loc[big, "dimos_code"]) == {"0201"} and set(cells.loc[~big, "dimos_code"]) == {"0101"}
+    assert set(cells.loc[big, "lau_id"].str[:4]) == {"0101"}
+    dimoi = pd.read_excel(tmp_path / "out2" / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str}).set_index("dimos_code")
+    assert dimoi.loc["0201", "grid_population"] == cells.loc[big, "population"].sum()
+    comm = pd.read_excel(tmp_path / "out2" / "egsupf-data.xlsx", sheet_name="Communities", dtype={"lau_id": str, "dimos_code": str}).set_index("lau_id")
+    assert comm.loc["01010101", "dimos_code"] == "0201" and comm.loc["02010101", "dimos_code"] == "0101"
+    chk = pd.read_excel(tmp_path / "out2" / "egsupf-data.xlsx", sheet_name="Checks")
+    mcheck = chk[chk["check"].str.startswith("Municipalities within")].iloc[0]
+    assert mcheck["official"] == 2 and 0 <= mcheck["egsupf"] <= 2
+    src = json.loads((tmp_path / "out2" / "sources.json").read_text(encoding="utf-8"))
+    assert any(i["key"] == "boundaries" and i.get("copy_in_repository") for i in src["retrieved"])
+    from egsupf.site import build_data
+    data = build_data(tmp_path / "out2")
+    i0201 = [d["code"] for d in data["dimoi"]].index("0201")
+    assert sum(c[4] for c in data["cells"] if c[6] == i0201) == round(cells.loc[big, "population"].sum())

@@ -64,7 +64,9 @@ def run(results_root: Path, out_dir: Path) -> list[Path]:
     if ppath.exists():
         plan = json.loads(ppath.read_text(encoding="utf-8"))
         cells = gpd.read_file(data / "cells.gpkg", ignore_geometry=True)
-        cells["dimos_code"] = cells["lau_id"].astype(str).str[:4]
+        from egsupf.data import dimos_of_cells
+
+        cells["dimos_code"] = dimos_of_cells(cells)
         reg = cells["dimos_code"].map(dimoi.set_index("dimos_code")["region"])
         pairs = pd.DataFrame(plan.get("cells", []), columns=["cell", "unit"])
         pairs = pairs[pairs["unit"] > 0]

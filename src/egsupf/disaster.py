@@ -291,7 +291,10 @@ def assemble(results: Path, out_dir: Path, cfg: dict, work: Path, base: str, min
     out_dir.mkdir(parents=True, exist_ok=True)
     cells = gpd.read_file(results / "cells.gpkg", ignore_geometry=True)
     cells["lau_id"] = cells["lau_id"].astype(str)
-    cells["dimos_code"] = cells["lau_id"].str[:4]
+    from egsupf.data import dimos_of_cells, dimos_of_communities
+
+    cells["dimos_code"] = dimos_of_cells(cells)
+    own = dimos_of_communities(cells)
     dim = pd.read_excel(results / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
     name = dict(zip(dim["dimos_code"], dim["municipality"] if "municipality" in dim else dim["largest_community"]))
     region = dict(zip(dim["dimos_code"], dim["region"] if "region" in dim else dim["region_name"]))
@@ -353,7 +356,7 @@ def assemble(results: Path, out_dir: Path, cfg: dict, work: Path, base: str, min
         for code, r in df.groupby("lau_id").sum(numeric_only=True).iterrows():
             if r["cut"] + r["pushed"] + r["slowed"] + r["w"] <= 0:
                 continue
-            comm_rows.append({"scenario": s["key"], "lau_id": code, "community": cname.get(code, code), "dimos_code": code[:4], "municipality": name.get(code[:4], code[:4]), "vulnerable_inside": round(r["w"]), "vulnerable_cut_off": round(r["cut"]), "vulnerable_pushed_beyond": round(r["pushed"]), "vulnerable_slowed": round(r["slowed"])})
+            comm_rows.append({"scenario": s["key"], "lau_id": code, "community": cname.get(code, code), "dimos_code": own.get(code, code[:4]), "municipality": name.get(own.get(code, code[:4]), own.get(code, code[:4])), "vulnerable_inside": round(r["w"]), "vulnerable_cut_off": round(r["cut"]), "vulnerable_pushed_beyond": round(r["pushed"]), "vulnerable_slowed": round(r["slowed"])})
     summary = {
         "egsupf_version": __version__,
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

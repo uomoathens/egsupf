@@ -291,7 +291,9 @@ def run(results: Path, out_dir: Path, epochs: int = 400, hidden: int = 16, lam: 
     catchment_km = float(data_summary.get("catchment_km", 15))
     cells = gpd.read_file(results / "cells.gpkg", ignore_geometry=True)
     cells["lau_id"] = cells["lau_id"].astype(str)
-    cells["dimos_code"] = cells["lau_id"].str[:4]
+    from egsupf.data import dimos_of_cells
+
+    cells["dimos_code"] = dimos_of_cells(cells)
     if f"catchment_need_{target_key}" not in cells:
         raise KeyError(f"the data step has no catchment_need_{target_key}; run egsupf data first")
     comm = pd.read_excel(results / "egsupf-data.xlsx", sheet_name="Communities", dtype={"lau_id": str, "dimos_code": str})

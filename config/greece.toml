@@ -25,6 +25,14 @@ label = ["LAU_NAME"]
 population = ["POP_2021"]
 country = ["CNTR_CODE"]
 
+[boundaries]
+name = "ELSTAT, digital cartographic data, boundaries of the Kallikratis municipalities for the 2021 Census, drawn from the maps of the Hellenic Army Geographic Service at 1:50,000"
+page = "https://www.statistics.gr/el/digital-cartographical-data"
+url = "https://www.statistics.gr/documents/20181/1194366/DHMOI_2021.zip/55e3ba79-3475-70b8-5f8a-b912eeee389c"
+copy = "data/reference/DHMOI_2021.zip"
+sha256 = "b16817eb6f1a2c2527a598c3d7e6c0a16a4bc017f756d64ceedcb963d96d1174"
+code = "CODE"
+
 [admin]
 name = "ELSTAT, 2021 Population and Housing Census, resident population by settlement (official names and codes of regions, regional units and municipalities)"
 url = "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx"
@@ -76,6 +84,12 @@ thresholds_km = [20, 30, 45]
 catchment_km = 15
 join_land_m = 250
 top_share = 0.10
+
+[municipality_check]
+name = "Municipalities whose population on the 1 km grid is within 25 % of the 2021 census"
+each = 0.25
+share = 0.95
+source = "ELSTAT, 2021 Population and Housing Census, resident population by municipality"
 
 [[check]]
 key = "population"
