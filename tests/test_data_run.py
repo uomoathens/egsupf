@@ -519,6 +519,7 @@ def test_whatif_matches_plan(routed, tmp_path):
         assert np.array_equal((bey >> bit) & 1, demand_mask(cells, t).astype(np.uint8))
     html = (page).read_text(encoding="utf-8")
     assert 'id="secWhat"' in html and '"whatif":{' in html
+    assert 'id="dossier"' in html and "function dossier()" in html and "@media print" in html
 
 
 def test_admin_falls_back_to_official_copy(result, tmp_path):

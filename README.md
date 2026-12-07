@@ -78,6 +78,19 @@ Version 0.6.0 turns the page into a tool for a decision. A Mayor or a Regional G
 
 The numbers come from the same road times as the plan below: for one inhabited square in every block of about 5 by 5 km that has people beyond reach within 75 km, the routing service computes the time by road, never by ferry, to every such square, and the page keeps every time up to 60 minutes. A click is matched to the nearest of these places. The times travel to the page in one compressed file, `docs/whatif.bin.gz`, and are summed in the browser, so the answer is the same as the one the plan would give.
 
+## A dossier for every municipality and every region
+
+Version 0.7.0 adds a button next to the choice of region and municipality: Dossier of the municipality, or Dossier of the region. It prepares a document of two or three A4 pages, in Greek or in English, that the browser prints or saves as PDF, ready to accompany a request for funding or a decision of the council. It holds:
+
+1. the problem in numbers: residents (ELSTAT 2021), older people and children, how many live beyond 45 minutes of a public general hospital, how many need a sea crossing, the rank of the municipality among the 333 of Greece and whether it is a priority;
+2. a map of the area, coloured by travel time, with the units of the plan and the units the user tested on the page;
+3. older people and children by band of travel time, and the communities where most of them live beyond reach;
+4. the units of the national plan that would bring them within reach, and the units tested on the page, each with what it brings to the area on its own and together with the others;
+5. the exposure of the area to wildfires and to the flood of Storm Daniel, from [THRIVE](https://github.com/uomoathens/thrive);
+6. how the numbers were made, every source with the date it was downloaded, and the licence.
+
+Every number in the dossier is the number shown on the page, computed from the same files.
+
 ## The plan: where new health units would help most
 
 Counting people beyond reach is only the start. Version 0.4.0 answers the question a health authority actually faces: if it could open a number of new units able to give first care (a health centre with emergency cover, an extended rural surgery or a mobile unit), where should they go so that as many older people and children as possible are brought within 45 minutes?
