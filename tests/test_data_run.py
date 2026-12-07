@@ -997,3 +997,41 @@ def test_first_care_plan_counts_only_people_beyond_a_health_centre(routed, tmp_p
     assert page_demand == pytest.approx(fc["demand_people"], abs=len(data["cells"]))
     html = render(data)
     assert 'id="planMode"' in html and 'id="wiMode"' in html
+
+
+def test_boundaries_and_map_data(routed, tmp_path):
+    import shutil
+
+    import geopandas as gpd
+
+    from egsupf.boundaries import FILE, build
+    from egsupf.site import build_data, write
+
+    summary, out = routed
+    data_dir = tmp_path / "data"
+    shutil.copytree(out, data_dir)
+    cells = gpd.read_file(data_dir / "cells.gpkg")
+    units = cells[["lau_id", "geometry"]].dissolve(by="lau_id").reset_index()
+    dimoi = pd.read_excel(data_dir / "egsupf-data.xlsx", sheet_name="Municipalities", dtype={"dimos_code": str})
+    geo = build(units, dimoi, 3035)
+    kinds = [f["properties"]["kind"] for f in geo["features"]]
+    assert kinds.count("dimos") == 2 and kinds.count("region") == 2 and geo["missing"] == []
+    lon, lat = geo["features"][0]["geometry"]["coordinates"][0][0][0]
+    assert 19 < lon < 30 and 34 < lat < 42
+    (data_dir / FILE).write_text(json.dumps(geo), encoding="utf-8")
+    data = build_data(data_dir)
+    assert data["bounds"] is True and "_bounds" in data
+    g = data["geo"]
+    xs = sorted(cells["x"].round().astype(int).unique())
+    assert g["m"] == 1000 and g["x0"] == min(xs)
+    assert all(len(p) == 3 for p in data["hosp"]) and data["hosp"]
+    page = write(data_dir, tmp_path / "docs" / "index.html")
+    side = json.loads((page.parent / "boundaries.json").read_text(encoding="utf-8"))
+    assert {f["properties"]["k"] for f in side["features"]} == {0, 1}
+    assert {f["properties"]["d"] for f in side["features"] if f["properties"]["k"] == 0} == {0, 1}
+    html = page.read_text(encoding="utf-8")
+    assert "maplibre-gl@5.24.1" in html and 'integrity="sha384-' in html and "_bounds" not in html
+    assert chr(8211) not in html and chr(8212) not in html
+    (data_dir / FILE).unlink()
+    write(data_dir, page)
+    assert not (page.parent / "boundaries.json").exists()

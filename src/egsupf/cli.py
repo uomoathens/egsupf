@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     da.add_argument("--work", required=True)
     da.add_argument("--base", required=True)
     da.add_argument("--out", default="results/disaster")
+    b = sub.add_parser("boundaries", help="write the outlines of the municipalities and regions for the map of the page")
+    b.add_argument("--config", default="config/greece.toml")
+    b.add_argument("--results", default="results/data")
     s = sub.add_parser("site", help="build the interactive page docs/index.html from the results")
     s.add_argument("--results", default="results/data")
     s.add_argument("--out", default="docs/index.html")
@@ -116,6 +119,11 @@ def main(argv: list[str] | None = None) -> int:
         from egsupf.regions import run as run_regions
 
         run_regions(Path(args.results), Path(args.out))
+        return 0
+    if args.command == "boundaries":
+        from egsupf.boundaries import run as run_boundaries
+
+        run_boundaries(Path(args.config), Path(args.results))
         return 0
     if args.command == "site":
         from egsupf.site import write

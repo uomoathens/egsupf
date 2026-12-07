@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - src/egsupf/site.py
+      - src/egsupf/boundaries.py
       - src/egsupf/regions.py
       - .github/workflows/site.yml
 
@@ -39,10 +40,14 @@ jobs:
             git fetch --depth 1 origin main
             git reset --hard origin/main
             egsupf regions --results results --out results/regions
+            if [ ! -f results/data/boundaries.geojson ]; then
+              egsupf boundaries --config config/greece.toml --results results/data || echo "The outlines of the municipalities could not be built; the map is drawn without them"
+            fi
             egsupf site --results results/data --out docs/index.html
             touch docs/.nojekyll
             git add docs
             if [ -d results/regions ]; then git add results/regions; fi
+            if [ -f results/data/boundaries.geojson ]; then git add results/data/boundaries.geojson; fi
             if git diff --cached --quiet; then
               echo "The page already matches the latest results"
               exit 0

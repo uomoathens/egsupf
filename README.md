@@ -64,6 +64,8 @@ The results are organised the way the Greek State is organised, so that a Region
 
 On the [interactive page](https://uomoathens.github.io/egsupf/) the reader chooses a Region and then a Municipality. The map zooms to the area, the charts keep only its municipalities, and a card shows how many older people and children live beyond reach, which communities are worst off and which units of the plan would bring them within 45 minutes.
 
+Since release 0.13.0 the main map of the page is a real map that can be zoomed and moved, with the buttons or with Ctrl and the mouse wheel, and opened full screen. Under the 1 km squares it shows the coastline, towns, villages and roads of [OpenStreetMap](https://www.openstreetmap.org/copyright), served free and without a key by [OpenFreeMap](https://openfreemap.org/) and drawn with [MapLibre](https://maplibre.org/). On top it draws the outlines of every Municipality and Region, made by the workflow `site` from the official Eurostat GISCO Local Administrative Units 2021 that the data step also uses, the public general hospitals and the Health Centres. Each square keeps its true shape on the ETRS89 grid of the census. If the map service cannot be reached, the page still draws the squares and the outlines on a plain background.
+
 Each Region also has its own workbook in Greek in [`results/regions`](https://github.com/uomoathens/egsupf/tree/main/results/regions), with five sheets: a summary, all its municipalities, all its local communities, the units of the plan that serve it, and the sources. The workbooks are rebuilt automatically after every run.
 
 | Source | Use |
