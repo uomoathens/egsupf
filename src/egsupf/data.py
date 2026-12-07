@@ -743,17 +743,18 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
             placed["lat"] = np.nan
             placed.loc[got, "lon"] = cell_ll[pos, 0]
             placed.loc[got, "lat"] = cell_ll[pos, 1]
-            share = float(got.mean()) if len(placed) else 0.0
+            single = (placed["kind"] == "Π.Ι.").to_numpy()
+            share = float(got[single].mean()) if single.any() else 0.0
             cov = coverage(placed)
             need = float(sc.get("share", 0.85))
             surgeries_out = (placed.drop(columns=["cell", "x", "y"]), cov)
-            print(f"regional surgeries: {int(got.sum())} of {len(placed)} placed ({share * 100:.1f} %), needed {need * 100:.0f} %", flush=True)
+            print(f"regional surgeries: {int(got[single].sum())} of {int(single.sum())} placed ({share * 100:.1f} %), needed {need * 100:.0f} %; multi-purpose {int(got[~single].sum())} of {int((~single).sum())}", flush=True)
             if share >= need:
                 cen_use = use if primary["used"] else pd.DataFrame(columns=["name", "lon", "lat"])
                 dest = np.vstack([hosp_ll, cen_use[["lon", "lat"]].to_numpy(dtype=float).reshape(-1, 2), cell_ll[pos]])
                 hname = hosp["hospital_name"].astype(str).tolist() if "hospital_name" in hosp.columns else [""] * len(hosp_ll)
                 cnames = np.array(hname + cen_use["name"].astype(str).tolist() + placed.loc[got, "name"].astype(str).tolist(), dtype=object)
-                ckind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(cen_use) + ["regional surgery"] * int(got.sum()), dtype=object)
+                ckind = np.array(["hospital"] * len(hosp_ll) + ["health centre"] * len(cen_use) + ["multi-purpose regional surgery" if k == "Π.Π.Ι." else "regional surgery" for k in placed.loc[got, "kind"]], dtype=object)
                 mc_, nc_, _ = drive_minutes(cell_ll, dest, osrm, int(cfg["roads"]["batch"]), http, cfg["roads"].get("exclude"), nearest=True)
                 ct = int(sc.get("minutes", 20))
                 cells["drive_min_care"] = mc_
@@ -764,8 +765,11 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                 care = {
                     "used": True,
                     "minutes": ct,
-                    "listed": int(len(placed)),
-                    "placed": int(got.sum()),
+                    "listed": int(single.sum()),
+                    "placed": int(got[single].sum()),
+                    "multi_listed": int((~single).sum()),
+                    "multi_placed": int(got[~single].sum()),
+                    "multi_elstat": sc.get("elstat_multi"),
                     "share_placed": share,
                     "share_needed": need,
                     "health_centres": int(len(cen_use)),
@@ -778,7 +782,7 @@ def run(config_path: Path, out_dir: Path, fetcher: Fetcher | None = None, osrm: 
                     "elstat_source": sc.get("elstat_source"),
                 }
             else:
-                care = {"used": False, "listed": int(len(placed)), "placed": int(got.sum()), "share_placed": share, "share_needed": need}
+                care = {"used": False, "listed": int(single.sum()), "placed": int(got[single].sum()), "share_placed": share, "share_needed": need}
 
         wildfire_years = []
         try:

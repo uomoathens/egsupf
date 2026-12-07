@@ -44,10 +44,15 @@ def load(path: Path) -> pd.DataFrame:
     missing = [c for c in COLUMNS if c not in df.columns]
     if missing:
         raise RuntimeError(f"the official list of regional surgeries lacks the columns {missing}")
-    df = df[COLUMNS].copy()
-    for c in ("dimos_code", "community", "settlement", "municipality", "note", "matched_by"):
+    df = df[COLUMNS + [c for c in ("kind", "source") if c in df.columns]].copy()
+    if "kind" not in df.columns:
+        df["kind"] = "Π.Ι."
+    if "source" not in df.columns:
+        df["source"] = ""
+    for c in ("dimos_code", "community", "settlement", "municipality", "note", "matched_by", "kind", "source"):
         df[c] = df[c].fillna("").astype(str)
     df["dimos_code"] = df["dimos_code"].str.replace(r"\.0$", "", regex=True).str.zfill(4).where(df["dimos_code"] != "", "")
+    df["kind"] = df["kind"].where(df["kind"] != "", "Π.Ι.")
     df["placed"] = df["placed"].fillna(False).astype(bool)
     return df.reset_index(drop=True)
 
@@ -72,7 +77,17 @@ def place(listed: pd.DataFrame, cells: pd.DataFrame, names: dict) -> pd.DataFram
             out.at[i, "note"] = "no inhabited 1 km square in its municipality"
             continue
         laus = list(dict.fromkeys(g["lau_id"].astype(str)))
+        if r["matched_by"] == "municipality of ELSTAT":
+            label = g["population"].astype(float).idxmax()
+            out.at[i, "lau_id"] = str(g.loc[label, "lau_id"])
+            out.at[i, "cell"] = int(cells.index.get_loc(label))
+            out.at[i, "x"] = float(g.loc[label, "x"])
+            out.at[i, "y"] = float(g.loc[label, "y"])
+            out.at[i, "placed_by"] = "most populated square of its municipality"
+            continue
         hit = [l for l in laus if same_name(r["community"], _plain(names.get(l, "")))]
+        if len(hit) > 1:
+            hit = [l for l in hit if tokens(r["community"]) == tokens(_plain(names.get(l, "")))] or hit
         how = "community"
         if len(hit) != 1:
             hit = [l for l in laus if same_name(r["settlement"], _plain(names.get(l, "")))]
@@ -95,7 +110,7 @@ def place(listed: pd.DataFrame, cells: pd.DataFrame, names: dict) -> pd.DataFram
 
 
 def coverage(placed: pd.DataFrame) -> pd.DataFrame:
-    g = placed.groupby("ype")
+    g = placed.groupby(["kind", "ype"])
     t = pd.DataFrame({"listed": g.size(), "placed": g["placed"].sum()}).reset_index()
     t["share"] = t["placed"] / t["listed"]
     return t

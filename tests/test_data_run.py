@@ -1145,6 +1145,7 @@ def test_regional_surgeries_bring_care_nearer(result, tmp_path):
     rows = [
         {"ype": 5, "name": "Π.Ι. Β", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "0101", "municipality": "ΔΗΜΟΣ Α", "community": "Β", "settlement": "Β", "matched_by": "community of ELSTAT", "placed": True, "note": ""},
         {"ype": 5, "name": "Π.Ι. Ζ", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "0101", "municipality": "ΔΗΜΟΣ Α", "community": "Ζωής", "settlement": "Ζωή", "matched_by": "community of ELSTAT", "placed": True, "note": ""},
+        {"kind": "Π.Π.Ι.", "ype": 2, "name": "Π.Π.Ι. ΝΗΣΟΥ", "regional_unit": "Χ", "municipality_listed": "ΝΗΣΟΥ", "dimos_code": "0201", "municipality": "ΔΗΜΟΣ ΝΗΣΟΥ", "community": "", "settlement": "", "matched_by": "municipality of ELSTAT", "placed": True, "note": ""},
         {"ype": 5, "name": "Π.Ι. Ω", "regional_unit": "Χ", "municipality_listed": "Α", "dimos_code": "", "municipality": "", "community": "", "settlement": "", "matched_by": "", "placed": False, "note": "no ELSTAT settlement or community of this name in the regional unit"},
     ]
     pd.DataFrame(rows).to_excel(book, sheet_name="surgeries", index=False)
@@ -1175,6 +1176,7 @@ share = 0.3
     s = run(cfg, tmp_path / "out8", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
     c = s["care"]
     assert c["used"] and c["listed"] == 3 and c["placed"] == 1 and c["minutes"] == 5
+    assert c["multi_listed"] == 1 and c["multi_placed"] == 1
     cells = gpd.read_file(tmp_path / "out8" / "cells.gpkg")
     fin = np.isfinite(cells["drive_min_hospital"].astype(float))
     assert (cells.loc[fin, "drive_min_care"] <= cells.loc[fin, "drive_min_hospital"] + 1e-6).all()
@@ -1193,6 +1195,9 @@ share = 0.3
     s2 = run(cfg, tmp_path / "out9", LocalFetcher(files), osrm="http://osrm.test", http=fake_osrm)
     assert not s2["care"]["used"] and s2["care"]["placed"] == 1
     assert "drive_min_care" not in gpd.read_file(tmp_path / "out9" / "cells.gpkg").columns
+    isl = cells["lau_id"].astype(str) == "02010101"
+    top2 = cells[isl].sort_values("drive_min_care").iloc[0]
+    assert top2["population"] == cells.loc[isl, "population"].max() and top2["care_nearest_kind"] == "multi-purpose regional surgery"
 
 
 def test_surgery_names_match_across_spelling():
