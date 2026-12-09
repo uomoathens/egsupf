@@ -1,0 +1,79 @@
+name: model
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [data]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: uomoathens/egsupf-data
+          token: ${{ secrets.EGSUPF_DATA_TOKEN }}
+          path: store
+      - name: Keep the results in the private store
+        run: |
+          mkdir -p store/results store/data/vacancies store/data/summer
+          rm -rf results data/vacancies data/summer
+          ln -s "$PWD/store/results" results
+          ln -s "$PWD/store/data/vacancies" data/vacancies
+          ln -s "$PWD/store/data/summer" data/summer
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[geo]"
+      - name: Train, check and explain the network
+        id: step
+        run: |
+          mkdir -p results/model
+          set +e
+          egsupf model --results results/data --out results/model > results/model/last-run.log 2>&1
+          code=$?
+          set -e
+          grep -iE "error|traceback|exception" results/model/last-run.log | tail -n 40 || true
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Commit results and the run log
+        if: always()
+        run: |
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "$RUNNER_TEMP/out"
+          cp -r results/model "$RUNNER_TEMP/out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            rm -rf results/model
+            mkdir -p results
+            cp -r "$RUNNER_TEMP/out" results/model
+            git add -A results/model
+            if git diff --cached --quiet; then
+              echo "No change in results"
+              exit 0
+            fi
+            git commit --allow-empty-message -m ""
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "Could not push the results after 5 attempts"
+          exit 1
+      - name: Fail if the model step failed
+        if: steps.step.outputs.code != '0'
+        run: exit 1

@@ -1,0 +1,304 @@
+[analysis]
+country = "EL"
+crs = 3035
+cell_size_m = 1000
+
+[grid]
+name = "Eurostat census grid 2021 (1 km), based on the 2021 census of ELSTAT"
+urls = [
+  "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V3.zip",
+  "https://gisco-services.ec.europa.eu/census/2021/Eurostat_Census-GRID_2021_V2.2.zip",
+]
+labels = ["version 3 (30 May 2026)", "version 2.2 (22 January 2025)"]
+population = ["T"]
+over65 = ["Y_GE65"]
+under15 = ["Y_LT15"]
+age15to64 = ["Y_1564"]
+employed = ["EMP"]
+land = ["LAND_SURFACE"]
+
+[municipalities]
+name = "Eurostat GISCO Local Administrative Units 2021 (Kallikratis and Kleisthenis municipalities)"
+url = "https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_3035.gpkg"
+id = ["LAU_ID"]
+label = ["LAU_NAME"]
+population = ["POP_2021"]
+country = ["CNTR_CODE"]
+
+[boundaries]
+name = "ELSTAT, digital cartographic data, boundaries of the Kallikratis municipalities for the 2021 Census, drawn from the maps of the Hellenic Army Geographic Service at 1:50,000"
+page = "https://www.statistics.gr/el/digital-cartographical-data"
+url = "https://www.statistics.gr/documents/20181/1194366/DHMOI_2021.zip/55e3ba79-3475-70b8-5f8a-b912eeee389c"
+copy = "data/reference/DHMOI_2021.zip"
+sha256 = "b16817eb6f1a2c2527a598c3d7e6c0a16a4bc017f756d64ceedcb963d96d1174"
+code = "CODE"
+
+[admin]
+name = "ELSTAT, 2021 Population and Housing Census, resident population by settlement (official names and codes of regions, regional units and municipalities)"
+url = "https://www.statistics.gr/documents/20181/17286366/MON_PLI_DHM_OIKISN_2021.xlsx"
+copy = "data/reference/MON_PLI_DHM_OIKISN_2021.xlsx"
+sha256 = "7bca25fef57294a7b9a75531658d530187622e03e084460082de3d6be79d5534"
+
+[regions]
+name = "Eurostat GISCO NUTS 2021, level 3 (Greek regional units)"
+url = "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_3.geojson"
+
+[hospitals]
+name = "Eurostat GISCO healthcare services, 2023 edition (hospitals reported by Greece; the reference date is read from the file)"
+url = "https://gisco-services.ec.europa.eu/pub/healthcare/2023/csv/EL.csv"
+public_private = ["PUBLIC"]
+facility_type = ["ΓΕΝΙΚΑ ΝΟΣΟΚΟΜΕΙΑ"]
+
+[schools]
+name = "Eurostat GISCO education services 2023 (schools reported by the Greek Ministry of Education)"
+url = "https://gisco-services.ec.europa.eu/pub/education/2023/csv/EL.csv"
+level = "1"
+
+[plan]
+minutes = 45
+units = 20
+min_population = 20
+radius_km = 75
+proxy_km = 75
+candidates = 0
+block_km = 5
+thresholds = [30, 45, 60]
+
+first_care_minutes = 30
+[roads]
+name = "OpenStreetMap road network of Greece, © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract), routed by car with OSRM"
+url = "https://download.geofabrik.de/europe/greece-latest.osm.pbf"
+thresholds_min = [30, 45, 60]
+exclude = "ferry"
+batch = 100
+
+[thrive]
+name = "THRIVE results (uomoathens/thrive)"
+wildfire_url = "store/thrive/phase-c/phase-c.xlsx"
+wildfire_sheet = "Burnt share by region"
+flood_url = "store/thrive/phase-b/cells.gpkg"
+flood_column = "flooded_share_cems_maximum"
+
+[access]
+thresholds_km = [20, 30, 45]
+catchment_km = 15
+join_land_m = 250
+top_share = 0.10
+
+[municipality_check]
+name = "Municipalities whose population on the 1 km grid is within 25 % of the 2021 census"
+each = 0.25
+share = 0.95
+source = "ELSTAT, 2021 Population and Housing Census, resident population by municipality"
+
+[[check]]
+key = "population"
+name = "Resident population, 2021 census"
+official = 10482487
+tolerance = 0.01
+source = "ELSTAT, Results of the 2021 Population and Housing Census, 17 March 2023 (resident population)"
+
+[[check]]
+key = "over65"
+name = "Residents aged 65 and over, 2021 census"
+official = 2388507
+tolerance = 0.02
+source = "ELSTAT, Results of the 2021 Population and Housing Census (persons aged 65 and over)"
+
+[primary]
+minutes = 30
+source = "Health centres (Κέντρα Υγείας) from the official lists of the seven Health Regions (ΥΠΕ) of the Ministry of Health, placed with OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0; used only in regions where their number agrees with ELSTAT"
+elstat_source = "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025), Graph 2 and Table 5"
+elstat_url = "https://www.statistics.gr/documents/20181/66936bec-43c9-56cd-9aac-c8bdadfd639a"
+tolerance_share = 0.15
+tolerance_min = 2
+
+[primary.official]
+name = "Official lists of health centres of the seven Health Regions (ΥΠΕ) of the Ministry of Health, retrieved 7 December 2026"
+copy = "data/reference/health-centres-official.xlsx"
+url = "https://github.com/uomoathens/egsupf/blob/main/data/reference/health-centres-official.xlsx"
+sha256 = "e1fd8698e19a956396261d361d75ab53fdef278786fb15ba23e3cb67fd7bcc00"
+snap_m = 1000
+regions = ["EL30", "EL41", "EL42", "EL43", "EL51", "EL52", "EL53", "EL54", "EL61", "EL62", "EL63", "EL64", "EL65"]
+sources = [
+  "https://www.1dype.gov.gr/%cf%80%ce%b5%ce%b4%cf%85/",
+  "https://www.2dype.gov.gr/health_centers/",
+  "https://www.3ype.gr/foreis-ygeias-ypiresies-ygeias/protovathmia-frontida-ygeias/kentra-ygeias/",
+  "https://www.4ype.gr/p-f-y/stoicheia-epikoinonias-kentron-ygeias-tomy/",
+  "https://www.dypethessaly.gr/primarycare",
+  "https://www.dypede.gr/kentra-ygeias/",
+  "https://www.7ype.gov.gr/ky/",
+]
+
+[surgeries]
+name = "Ministry of Health, public primary health care units: regional surgeries (Περιφερειακά Ιατρεία), list of 11 May 2022, with the multi-purpose regional surgeries (Πολυδύναμα Περιφερειακά Ιατρεία) of the official lists of the 2nd and 5th Health Regions, matched to the settlements and communities of the 2021 census of ELSTAT"
+copy = "data/reference/regional-surgeries-official.xlsx"
+url = "https://www.moh.gov.gr/articles/health/dieythynsh-prwtobathmias-frontidas-ygeias/monades-p-f-y-dhmosioy-tomea-tmhma-a/10450-dhmosies-domes-prwtobathmias-frontidas-ygeias-perifereiaka-iatreia-p-i"
+pages = [
+  "https://www.moh.gov.gr/articles/health/dieythynsh-prwtobathmias-frontidas-ygeias/monades-p-f-y-dhmosioy-tomea-tmhma-a/10450-dhmosies-domes-prwtobathmias-frontidas-ygeias-perifereiaka-iatreia-p-i",
+  "https://github.com/uomoathens/egsupf/blob/main/data/reference/moh-pi.pdf",
+  "https://www.2dype.gov.gr/stoicheia-epikoinonias-domon-armodiotitas-2is-ype/",
+  "https://www.dypethessaly.gr/primarycare",
+]
+sha256 = "d2add1c108a242dffbde67322789a9b556879157f906c30117cfbd16bb668f27"
+minutes = 20
+share = 0.85
+elstat_count = 1430
+elstat_multi = 103
+elstat_source = "ELSTAT, Census of Health Centres and other units providing primary health care services, year 2024 (25 June 2025)"
+
+[primary.elstat.EL30]
+name = "Attiki"
+name_el = "Αττική"
+count = 57
+
+[primary.elstat.EL41]
+name = "Voreio Aigaio"
+name_el = "Βόρειο Αιγαίο"
+count = 10
+
+[primary.elstat.EL42]
+name = "Notio Aigaio"
+name_el = "Νότιο Αιγαίο"
+count = 14
+
+[primary.elstat.EL43]
+name = "Kriti"
+name_el = "Κρήτη"
+count = 19
+
+[primary.elstat.EL51]
+name = "Anatoliki Makedonia, Thraki"
+name_el = "Ανατολική Μακεδονία και Θράκη"
+count = 20
+
+[primary.elstat.EL52]
+name = "Kentriki Makedonia"
+name_el = "Κεντρική Μακεδονία"
+count = 46
+
+[primary.elstat.EL53]
+name = "Dytiki Makedonia"
+name_el = "Δυτική Μακεδονία"
+count = 11
+
+[primary.elstat.EL54]
+name = "Ipeiros"
+name_el = "Ήπειρος"
+count = 20
+
+[primary.elstat.EL61]
+name = "Thessalia"
+name_el = "Θεσσαλία"
+count = 21
+
+[primary.elstat.EL62]
+name = "Ionia Nisia"
+name_el = "Ιόνια Νησιά"
+count = 12
+
+[primary.elstat.EL63]
+name = "Dytiki Ellada"
+name_el = "Δυτική Ελλάδα"
+count = 29
+
+[primary.elstat.EL64]
+name = "Sterea Ellada"
+name_el = "Στερεά Ελλάδα"
+count = 23
+
+[primary.elstat.EL65]
+name = "Peloponnisos"
+name_el = "Πελοπόννησος"
+count = 30
+
+[disaster]
+study_km = 40
+delay_min = 10
+
+[disaster.flood]
+name = "THRIVE Phase 1, flood extent of Storm Daniel from Copernicus EMS EMSR692"
+url = "store/thrive/phase-b/flood-extent.gpkg"
+
+[disaster.effis]
+name = "Copernicus EFFIS burnt areas (European Forest Fire Information System)"
+url = "https://forest-fire.emergency.copernicus.eu/downloads/data.request.form/effis_layer.zip"
+licence = "https://forest-fire.emergency.copernicus.eu/about-effis/data-license"
+date_fields = ["FIREDATE", "firedate", "FIRE_DATE", "INITIALDATE", "initialdate"]
+
+[[disaster.scenarios]]
+key = "daniel_standing"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
+layer = "observed-by-class"
+classes = ["Flooded area"]
+name = "Observed standing water"
+name_el = "Νερό που παρατηρήθηκε"
+
+[[disaster.scenarios]]
+key = "daniel_observed"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
+layer = "observed-by-class"
+classes = ["Flooded area", "Flood trace"]
+name = "Observed water and flood traces"
+name_el = "Νερό και ίχνη πλημμύρας"
+
+[[disaster.scenarios]]
+key = "daniel_maximum"
+kind = "flood"
+event = "Storm Daniel flood, Thessaly, September 2023"
+event_el = "Πλημμύρα του Daniel, Θεσσαλία, Σεπτέμβριος 2023"
+layer = "cems-maximum-water-extent"
+name = "Copernicus maximum water extent"
+name_el = "Μέγιστη έκταση νερού του Copernicus"
+
+[[disaster.scenarios]]
+key = "fire_evia_2021"
+kind = "fire"
+event = "Wildfire of North Evia, August 2021"
+event_el = "Πυρκαγιά της Βόρειας Εύβοιας, Αύγουστος 2021"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL642"]
+start = "2021-08-02"
+end = "2021-08-20"
+min_ha = 20000
+
+[[disaster.scenarios]]
+key = "fire_evros_2023"
+kind = "fire"
+event = "Wildfire of Evros, August 2023"
+event_el = "Πυρκαγιά του Έβρου, Αύγουστος 2023"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL511"]
+start = "2023-08-19"
+end = "2023-09-15"
+min_ha = 50000
+
+[[disaster.scenarios]]
+key = "fire_rhodes_2023"
+kind = "fire"
+event = "Wildfire of Rhodes, July 2023"
+event_el = "Πυρκαγιά της Ρόδου, Ιούλιος 2023"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL421"]
+start = "2023-07-18"
+end = "2023-07-31"
+min_ha = 8000
+
+[[disaster.scenarios]]
+key = "fire_attica_2024"
+kind = "fire"
+event = "Wildfire of North-East Attica, August 2024"
+event_el = "Πυρκαγιά της Βορειοανατολικής Αττικής, Αύγουστος 2024"
+name = "Burnt area mapped by Copernicus EFFIS"
+name_el = "Καμένη έκταση κατά το Copernicus EFFIS"
+regions = ["EL301", "EL305"]
+start = "2024-08-11"
+end = "2024-08-14"
+min_ha = 5000

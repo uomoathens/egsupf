@@ -1,0 +1,118 @@
+name: site
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [data, model, vacancies, summer]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - src/egsupf/site.py
+      - src/egsupf/teaser.py
+      - src/egsupf/boundaries.py
+      - data/reference/DHMOI_2021.zip
+      - src/egsupf/regions.py
+      - src/egsupf/names.py
+      - data/reference/official-names.xlsx
+      - .github/workflows/site.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: uomoathens/egsupf-data
+          token: ${{ secrets.EGSUPF_DATA_TOKEN }}
+          path: store
+      - name: Keep the results in the private store
+        run: |
+          mkdir -p store/results store/data/vacancies store/data/summer
+          rm -rf results data/vacancies data/summer
+          ln -s "$PWD/store/results" results
+          ln -s "$PWD/store/data/vacancies" data/vacancies
+          ln -s "$PWD/store/data/summer" data/summer
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[geo]"
+      - name: Build the full tool in the store and the preview for the public page
+        run: |
+          set +e
+          (
+            set -e
+            egsupf regions --results results --out results/regions
+            egsupf boundaries --config config/greece.toml --results results/data || echo "The outlines of the municipalities could not be built; the map is drawn without them"
+            egsupf site --results results/data --out store/app/index.html
+            egsupf teaser --results results/data --out "$RUNNER_TEMP/docs/index.html"
+          ) > "$RUNNER_TEMP/site.log" 2>&1
+          code=$?
+          set -e
+          grep -iE "error|traceback|exception" "$RUNNER_TEMP/site.log" | tail -n 40 || true
+          exit $code
+      - name: Commit the full tool and the workbooks to the store
+        run: |
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "$RUNNER_TEMP/keep"
+          mkdir -p "$RUNNER_TEMP/keep"
+          cp -r app "$RUNNER_TEMP/keep/app"
+          if [ -d results/regions ]; then cp -r results/regions "$RUNNER_TEMP/keep/regions"; fi
+          if [ -f results/data/boundaries.geojson ]; then cp results/data/boundaries.geojson "$RUNNER_TEMP/keep/boundaries.geojson"; fi
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            rm -rf app
+            cp -r "$RUNNER_TEMP/keep/app" app
+            if [ -d "$RUNNER_TEMP/keep/regions" ]; then rm -rf results/regions; mkdir -p results; cp -r "$RUNNER_TEMP/keep/regions" results/regions; fi
+            if [ -f "$RUNNER_TEMP/keep/boundaries.geojson" ]; then mkdir -p results/data; cp "$RUNNER_TEMP/keep/boundaries.geojson" results/data/boundaries.geojson; fi
+            git add -A app results
+            if git diff --cached --quiet; then
+              echo "The store already matches the latest results"
+              exit 0
+            fi
+            git commit --allow-empty-message -m ""
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "Could not push to the store after 5 attempts"
+          exit 1
+      - name: Commit the public preview
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            rm -rf docs
+            mkdir -p docs
+            cp -r "$RUNNER_TEMP/docs/." docs/
+            touch docs/.nojekyll
+            git add -A docs
+            if git diff --cached --quiet; then
+              echo "The page already matches the latest results"
+              exit 0
+            fi
+            git commit --allow-empty-message -m ""
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "Could not push the page after 5 attempts"
+          exit 1

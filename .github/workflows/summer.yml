@@ -1,0 +1,77 @@
+name: summer
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 1 * *"
+  push:
+    branches: [main]
+    paths:
+      - src/egsupf/summer.py
+      - src/egsupf/cli.py
+      - data/summer/2025/**
+      - data/reference/MON_PLI_DHM_OIKISN_2021.xlsx
+      - .github/workflows/summer.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: summer
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: uomoathens/egsupf-data
+          token: ${{ secrets.EGSUPF_DATA_TOKEN }}
+          path: store
+      - name: Keep the results in the private store
+        run: |
+          mkdir -p store/results store/data/vacancies store/data/summer
+          rm -rf results data/vacancies data/summer
+          ln -s "$PWD/store/results" results
+          ln -s "$PWD/store/data/vacancies" data/vacancies
+          ln -s "$PWD/store/data/summer" data/summer
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e .
+      - name: Download the ELSTAT nights in tourist accommodation and estimate the Summer visitors
+        run: |
+          set +e
+          egsupf summer --out data/summer > "$RUNNER_TEMP/summer.log" 2>&1
+          code=$?
+          set -e
+          grep -iE "error|traceback|exception" "$RUNNER_TEMP/summer.log" | tail -n 40 || true
+          exit $code
+      - name: Commit the tables
+        run: |
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r data/summer "$RUNNER_TEMP/summer-out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            rm -rf data/summer
+            cp -r "$RUNNER_TEMP/summer-out" data/summer
+            git add data/summer
+            if git diff --cached --quiet; then
+              echo "The tables are already up to date"
+              exit 0
+            fi
+            git commit --allow-empty-message -m ""
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          echo "Could not push the tables after 5 attempts"
+          exit 1
